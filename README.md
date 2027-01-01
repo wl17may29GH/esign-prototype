@@ -23,6 +23,7 @@ python -m http.server 8765 --bind 127.0.0.1
 | `seed.js` | 示範的單位、人員、表單、流程與案件 |
 | `forms.js` | 依秘書室網頁整理的 37 張獨立表單與流程 |
 | `mail.js` | 郵件通知範本：產生標題與內文，不寄信 |
+| `consent.js` | 個人資料提供同意書的版本與全文 |
 | `app.js` | 畫面與操作，含表單與流程設計工具 |
 | `casepack.js` | 秘書室的 AI 預審用資料，格式見 `docs/pre-review.md` |
 | `files.js` | 附件存進瀏覽器、打包 ZIP、下載 |

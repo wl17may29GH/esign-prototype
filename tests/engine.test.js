@@ -178,6 +178,11 @@
     test('郵件：標籤最多兩個，急件排最前面', () => { assert(Mail.build(ml({ event: 'back', urgent: true, says: sy })).subject === '【急件】【退回】N1 簽呈，某主管退回，請修正後重新送出', '標題沒有註明退回者'); assert(Mail.build(ml({ says: sy })).subject === '【幕僚意見】N1 簽呈，輪到你簽核', '幕僚意見標題不對'); assert(Mail.build(ml({})).subject === 'N1 簽呈，輪到你簽核', '不該有標籤'); });
     test('郵件：機密公文不含主旨、人名與意見', () => { for (const event of Object.keys(Mail.EVENTS)) for (const urgent of [true, false]) { const m = ml({ event, urgent, says: sy, secret: true }), t = Mail.build(m).subject + Mail.html(m); for (const s of ['主旨甲', '某主管', '原因乙', '主任秘書', '意見丙']) assert(!t.includes(s), `${event} 洩漏「${s}」`); } const o = Mail.html(ml({ event: 'back', says: sy })); for (const s of ['主旨甲', '原因乙', '意見丙']) assert(o.includes(s), `非機密缺少「${s}」`); });
     test('郵件：內容中的符號不會變成網頁標籤', () => { assert(!Mail.html(ml({ title: '<img src=x>' })).includes('<img'), '沒有處理符號'); });
+    /* 個資同意書 */
+    const doc = Consent.current, d2 = { ...doc, ver: 'x2', lines: [[0, '', '新版']] };
+    test('同意書：簽署後保存帳號、單位、時間與全文，不改到原資料', () => { const d = E.signConsent(db, 'u1', doc), r = E.consentOf(d, 'u1', doc.ver); assert(r.name === by(db.users, 'u1').name && r.unit && r.ver === doc.ver && r.at > 0, '紀錄不完整'); assert(JSON.stringify(d.consentDocs[doc.ver].lines) === JSON.stringify(doc.lines), '沒有保存全文'); assert(!E.consentOf(db, 'u1') && !E.consentOf(d, 'u2'), '影響到其他資料'); });
+    test('同意書：跟著帳號，不記裝置，同一版不會重複簽', () => { const d = E.signConsent(db, 'u1', doc), e = E.signConsent(JSON.parse(JSON.stringify(d)), 'u1', doc); assert(e.consents.length === 1, '重複簽署'); assert(Object.keys(e.consents[0]).sort().join() === 'at,name,unit,user,ver', '記了其他資料'); });
+    test('同意書：改版要重簽，舊紀錄保留；同版號不能改內容', () => { const d = E.signConsent(db, 'u1', doc); assert(!E.consentOf(d, 'u1', 'x2'), '新版不必簽'); const e = E.signConsent(d, 'u1', d2); assert(e.consents.length === 2 && e.consentDocs[doc.ver] && e.consentDocs.x2, '舊紀錄不見'); throws(() => E.signConsent(d, 'u2', { ...doc, lines: d2.lines }), '同版號可以改內容'); throws(() => E.signConsent(db, 'nobody', doc), '不存在的帳號可以簽'); });
   }
   const bad = results.filter(r => !r.ok);
   window.testResults = { total: results.length, failed: bad };

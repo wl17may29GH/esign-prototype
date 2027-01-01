@@ -510,6 +510,15 @@
   const mustRole = (db, userId, role) => hasRole(db, userId, role) || fail(`只有${ROLES[role]}可以執行`);
   /* 後台紀錄：只增不減，畫面上沒有修改或刪除的功能 */
   const audit = (db, userId, kind, o) => { (db.audit ||= []).push({ at: db.now || Date.now(), user: userId, kind, ...o }); };
+  /* 個資同意書：紀錄跟著帳號，不看裝置。同一人同一版只簽一次；簽署當時的姓名、單位和同意書全文一併保存，只增不減 */
+  const consentOf = (db, userId, ver) => (db.consents || []).findLast(x => x.user === userId && (!ver || x.ver === ver));
+  function signConsent(db0, userId, doc) {
+    const u = by(db0.users, userId) || fail('找不到這個帳號'); if (!doc?.ver || !doc.lines?.length) fail('缺少同意書內容');
+    const old = db0.consentDocs?.[doc.ver]; if (old && JSON.stringify(old.lines) !== JSON.stringify(doc.lines)) fail('同意書內容已修改，請改用新的版本編號');
+    if (consentOf(db0, userId, doc.ver)) return db0;
+    const db = structuredClone(db0); (db.consentDocs ||= {})[doc.ver] ||= structuredClone(doc);
+    (db.consents ||= []).push({ user: userId, name: u.name, unit: by(db.units, u.unit)?.name || '', ver: doc.ver, at: db.now || Date.now() }); return db;
+  }
   function setRole(db0, userId, role, units) {
     const db = structuredClone(db0), name = l => l.map(x => by(db.units, x)?.name).join('、') || '無'; mustRole(db, userId, 'sys'); if (!ROLES[role]) fail('沒有這種維護權限');
     const was = db.roles[role] || []; db.roles[role] = [...new Set(units)].filter(x => by(db.units, x));
@@ -912,5 +921,5 @@
     });
   }
 
-  root.Engine = { ctx, NUM, number, serial, usage, tips, kindOf, sceneOf, docsOf, docField, presetIds, compose, sample, preset, eq, linked, useGroup, syncGroup, relabel, OPS, by, test, visible, place, problems, ahead, isInput, editable, locked, derive, sysValue, pending, canView, check, submit, act, copy, isSecret, withdraw, pull, canPull, canWithdraw, nexts, urgent, targets, initiator, lastRun, staffSays, opens, proxiesOf, coTo, iso, depOn, covers, taskOf, due, remind, filesOf, isCo, allowed, forecast, lint, split, compile, GENERAL, bizOf, bizHidden, canHide, canBiz, setBiz, ROLES, hasRole, setRole, setWindow, restorePoints, restore, autoMap, state, publish, parseFields, defOf, published, isEmpty };
+  root.Engine = { ctx, NUM, number, serial, usage, tips, kindOf, sceneOf, docsOf, docField, presetIds, compose, sample, preset, eq, linked, useGroup, syncGroup, relabel, OPS, by, test, visible, place, problems, ahead, isInput, editable, locked, derive, sysValue, pending, canView, check, submit, act, copy, isSecret, withdraw, pull, canPull, canWithdraw, nexts, urgent, targets, initiator, lastRun, staffSays, opens, proxiesOf, coTo, iso, depOn, covers, taskOf, due, remind, filesOf, isCo, allowed, forecast, lint, split, compile, GENERAL, bizOf, bizHidden, canHide, canBiz, setBiz, ROLES, hasRole, consentOf, signConsent, setRole, setWindow, restorePoints, restore, autoMap, state, publish, parseFields, defOf, published, isEmpty };
 })(typeof window === 'undefined' ? globalThis : window);
