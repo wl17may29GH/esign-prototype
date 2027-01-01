@@ -1,4 +1,4 @@
-/* --sun 是長庚大學標準橘（RGB 243,152,0）。只用在品牌圖示和進度的目前關卡；淡橘 --sunsoft 表示和你現在有關，黑色是主要動作，紅色是退回、錯誤、急件 */
+/* --sun 是長庚大學標準橘（RGB 243,152,0）。只用在識別線（名稱、目前頁面、目前分類）和進度的目前關卡；淡橘 --sunsoft 表示和你現在有關，黑色是主要動作，紅色是退回、錯誤、急件 */
 :root{color-scheme:light dark;--bg:light-dark(#fff,#181c21);--soft:light-dark(#f4f4f2,#232930);--ink:light-dark(#101418,#e4e7ea);--mute:light-dark(#5c636b,#b4bcc4);--line:light-dark(#dededa,#3b444e);--field:light-dark(#dededa,#707b87);--pri:light-dark(#101418,#c9d1d9);--onpri:light-dark(#fff,#14181c);--sun:#f39800;--sunsoft:light-dark(#fdebcf,#39301f);--sunink:light-dark(#101418,#ffd699);--sunline:light-dark(transparent,#8a6a33);--red:light-dark(#b3261e,#ffa198);--urg:light-dark(#c0271b,#b5382d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -71,7 +71,6 @@ table.stack,table.stack tbody,table.stack tr,table.stack td{display:block;width:
 @media print{:root{font-size:16px!important}.sheet{zoom:1!important}}
 input[type=range]:not([type=checkbox]):not([type=file]){padding:0;border:0;accent-color:var(--ink)}
 table.stack td input:not([type=checkbox]){min-width:5rem}
-h2.cat{margin:1.75rem 0 .75rem}h2.cat:first-of-type{margin-top:0}
 #side .brand{min-width:max-content}
 .tip{color:var(--red);font-size:.875rem;font-weight:500}.tip:empty{display:none}.phr{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.phr button{min-height:2.25rem;padding:2px .75rem;font-size:.875rem;background:var(--soft);border-color:transparent}.phr button:hover{border-color:var(--ink)}
 .doc.lt{grid-template-columns:minmax(0,1fr) minmax(0,27rem)}.a4fit.cap{max-height:min(80vh,44rem);overflow-y:auto;border-radius:.5rem;margin-bottom:1rem}.drop.fl{padding:.5rem 1.125rem;border-width:1px;border-radius:.625rem;min-height:2.75rem}
@@ -94,3 +93,7 @@ h2.cat{margin:1.75rem 0 .75rem}h2.cat:first-of-type{margin-top:0}
 #side .brand,#side a[aria-current],#navon{position:relative}#side a[aria-current],#navon{overflow:hidden}
 #side .brand::before,#side a[aria-current]::before,#navon::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--sun)}
 #side .brand::before{top:0.125rem;bottom:1rem;width:4px}:root[data-w~=s]{#side .brand{padding-left:0.75rem}#side .brand::before{bottom:0.125rem}}
+/* 開新公文：左側分類、右側單行清單 */
+.nf-q{max-width:32.5rem;margin:0.5rem 0 1.375rem}.nf{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:2rem;align-items:start;max-width:62rem}.nf>div:last-child{position:sticky;top:1rem}.nf nav{display:grid;gap:0;position:sticky;top:1rem}.nf nav button{display:flex;justify-content:space-between;align-items:center;gap:0.5rem;text-align:left;border:0;border-left:4px solid transparent;border-radius:0 0.625rem 0.625rem 0;padding:0.125rem 0.75rem;min-height:2.25rem;font-weight:400}.nf nav button:hover{background:var(--soft)}.nf nav button[aria-pressed=true]{background:var(--soft);border-left-color:var(--sun);font-weight:700}.nf-s{display:none}
+.nf-l{list-style:none;margin:0 0 1.75rem;padding:0}.nf-l li{border-bottom:1px solid var(--line)}.nf-l button{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 1.25rem;text-align:left;border:0;border-radius:0.5rem;padding:0.75rem;font-weight:400}.nf-l button:hover{background:var(--soft)}.nf-l b{font-weight:600}
+:root[data-w~=s]{.nf{grid-template-columns:minmax(0,1fr);gap:1.25rem}.nf nav{display:none}.nf-s{display:block}.nf-s label{display:block;font-weight:700;margin-bottom:5px}.nf-q{margin-bottom:1rem}}

@@ -296,11 +296,30 @@ V.track = () => {
   <details id="flt"${ui.flt ? ' open' : ''}><summary>更多條件${n ? `（已用 ${n} 項）` : ''}</summary><div class="flt">${s1('by', '申請人', uq(c => c.by).map(u => [u, uname(u)]), '不限')}${s1('unit', '申請單位', uq(c => user(c.by)?.unit).map(u => [u, unit(u)?.name || '']), '不限')}${s1('form', '公文種類', uq(c => c.form).map(f => [f, by(db.forms, f)?.name || '已刪除']), '不限')}${dt('from', '送出日期從')}${dt('to', '到')}${btn('flclear', '清除條件', {}, 'link')}</div></details><div id="hits">${hits(l)}</div>`;
 };
 const scenesOf = f => { const d = E.published(f), s = d?.scenes?.field && by(d.fields, d.scenes.field); return s?.options || []; };
+/* 開新公文：左側分類、右側單行清單。預設列出草稿與最近使用；搜尋不受分類限制 */
+const approver = f => [...new Set([...(f.desc || '').matchAll(/(?:由|呈)([^，；。由呈]+?)核決/g)].map(m => m[1]))].join('或');
+const formRow = (f, { draft, cat, scene } = {}) => { const n = scenesOf(f).length, who = approver(f), hint = scene ? '直接帶入這個情境' : draft ? '繼續填寫' : who ? `${who}核決` : n ? '' : f.desc || ''; return `<li>${btn('fill', `<b>${esc(f.name)}${scene ? `：${esc(scene)}` : ''}</b><small>${[cat ? f.cat || '其他' : '', hint, !scene && !draft && n ? `${n} 種情境` : ''].filter(Boolean).map(esc).join('，')}</small>`, scene ? { id: f.id, scene } : { id: f.id })}</li>`; };
+const formList = (l, o) => `<ul class="nf-l">${l.map(f => formRow(f, o)).join('')}</ul>`;
+function chooser() {
+  const all = db.forms.filter(f => E.published(f) && !f.off), cat = f => f.cat || '其他', q = ui.q.trim().toLowerCase(), has = x => (x || '').toLowerCase().includes(q);
+  const cats = [...new Set(all.map(cat))].sort((a, b) => (b === E.GENERAL) - (a === E.GENERAL) || (a === '其他') - (b === '其他')), cur = cats.includes(ui.nc) ? ui.nc : '';
+  const drafts = all.filter(f => ui.fill[f.id]?._), used = [...new Set(db.cases.filter(c => c.by === ui.me).sort((a, b) => b.at - a.at).map(c => c.form))].map(id => by(all, id)).filter(Boolean).slice(0, 6);
+  const tabs = [['', '最近使用', null], ...cats.map(c => [c, c, all.filter(f => cat(f) === c).length])];
+  let body;
+  if (q) {
+    const rows = cats.flatMap(c => all.filter(f => cat(f) === c)).flatMap(f => { const sc = scenesOf(f).filter(has), self = has(f.name) || has(f.code) || has(f.desc) || has(f.cat); return [...(self || sc.length ? [formRow(f, { cat: 1 })] : []), ...sc.map(x => formRow(f, { scene: x }))]; });
+    body = `<h2 aria-live="polite">${rows.length ? `找到 ${rows.length} 項` : '找不到符合的公文'}</h2>${rows.length ? `<ul class="nf-l">${rows.join('')}</ul>` : '<p>換個關鍵字，或從分類中找。</p>'}`;
+  } else if (cur) body = `<h2>${esc(cur)}</h2>${formList(all.filter(f => cat(f) === cur))}`;
+  else body = `${drafts.length ? `<h2>未送出的草稿</h2>${formList(drafts, { draft: 1 })}` : ''}<h2>${used.length ? '最近使用' : '常用公文'}</h2>${formList(used.length ? used : all.filter(f => f.cat === E.GENERAL).slice(0, 3))}`;
+  return `<h1>你要辦什麼？</h1><input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="搜尋全部公文，例如 用印、調課" aria-label="搜尋全部公文" class="nf-q">
+  <div class="nf"><nav aria-label="公文分類">${tabs.map(([k, n, c], i) => btn('nc', `<span>${esc(n)}</span>${c == null ? '' : `<small>${c}</small>`}`, { v: k }, '', `id="nc-${i}" aria-pressed="${!q && cur === k}"`)).join('')}</nav>
+  <div class="nf-s"><label for="ncs">分類</label><select id="ncs" data-ui="nc">${q ? '<option value="" selected disabled>全部（搜尋中）</option>' : ''}${tabs.map(([k, n, c]) => `<option value="${esc(k)}"${!q && cur === k ? ' selected' : ''}>${esc(n)}${c == null ? '' : `（${c}）`}</option>`).join('')}</select></div><div>${body}</div></div>`;
+}
 V.new = () => {
   const f = ui.apply && by(db.forms, ui.apply), def = f && !f.off && E.published(f);
-  if (!def) { const q = ui.q.trim().toLowerCase(); const list = db.forms.filter(f => E.published(f) && !f.off && (!q || (f.name + f.code + (f.desc || '') + (f.cat || '')).toLowerCase().includes(q) || scenesOf(f).some(x => x.toLowerCase().includes(q)))), cats = [...new Set(list.map(f => f.cat || '其他'))].sort((a, b) => (b === '一般公文') - (a === '一般公文') || (a === '其他') - (b === '其他')); return `<h1>你要辦什麼？</h1><input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="輸入關鍵字，例如 借用、人事" aria-label="搜尋公文種類" style="max-width:32.5rem;margin:0.5rem 0 1.375rem">${cats.map(cat => `${cats.length > 1 ? `<h2 class="cat">${esc(cat)}</h2>` : ''}<div class="cards">${list.filter(f => (f.cat || '其他') === cat).map(f => btn('fill', `<span><b>${esc(f.name)}</b><small>${esc(f.desc)}</small></span>${scenesOf(f).length && !ui.fill[f.id]?._ ? `<span class="tag">${scenesOf(f).length} 種情境</span>` : ''}${ui.fill[f.id]?._ ? '<span class="tag">有未送出的草稿</span>' : ''}`, { id: f.id }) + (q ? scenesOf(f).filter(x => x.toLowerCase().includes(q)).map(x => btn('fill', `<span><b>${esc(f.name)}：${esc(x)}</b><small>直接帶入這個情境</small></span>`, { id: f.id, scene: x })).join('') : '')).join('')}</div>`).join('') || '<p>找不到符合的公文。</p>'}`; }
+  if (!def) return chooser();
   const d = prep(def, ui.fill[f.id] ||= {}), lt = def.letter; if (lt && ui.big) return letterPage();
-  return `${btn('unfill', '選其他公文', {}, 'link')}<h1>${esc(f.name)}</h1><p class="mute">${esc(me().name)}，${esc(unit(me().unit)?.name || '未指定單位')}。內容會自動存成草稿。</p>${lt ? `<div class="row" style="margin-bottom:1.125rem">${E.kindOf(def, d) ? btn('ltdemo', '載入範例') : ''}<label class="drop fl"><input type="file" accept=".json" id="ltf" data-draft>匯入 eFormalDoc 草稿</label></div>` : ''}
+  return `${btn('unfill', '選其他公文', {}, 'link')}<h1>${esc(f.name)}</h1><p class="mute">${esc(me().name)}，${esc(unit(me().unit)?.name || '未指定單位')}。內容會自動存成草稿。</p>${f.desc ? `<p>${esc(f.desc)}。</p>` : ''}${lt ? `<div class="row" style="margin-bottom:1.125rem">${E.kindOf(def, d) ? btn('ltdemo', '載入範例') : ''}<label class="drop fl"><input type="file" accept=".json" id="ltf" data-draft>匯入 eFormalDoc 草稿</label></div>` : ''}
   <div class="doc${lt ? ' lt' : ''}"><div>${sheet(def, d, 'fill-' + f.id, 'submit')}<div class="f" style="margin-top:1.25rem"><div class="l">處理速度</div><div class="seg" role="group" aria-label="處理速度">${[['', '普通件'], ['1', '急件']].map(([k, n]) => btn('urg', n, { v: k }, '', `aria-pressed="${(d._u || '') === k}"`)).join('')}</div><small>急件會排在簽核人待辦的最前面${lt ? '，不會印在公函上' : ''}</small></div><p class="mute" id="autos" style="margin-top:1.125rem">${esc(autos(def, d))}</p><div id="nxbox" style="margin-top:1.25rem">${nextBox({ form: f.id, user: ui.me, data: d })}</div><div class="row" style="margin-top:1.25rem">${btn('submit', '送出', {}, 'go')}${btn('clear', '清空重填', {}, 'link')}</div></div><aside>${lt ? `<div class="row"><h2>公函預覽</h2>${btn('big', '放大', {}, 'link push')}</div>${letterBox('fill', ' cap')}<div style="height:1.5rem"></div>` : ''}<h2>會經過這些人</h2><div id="plan">${route(f.id, d)}</div></aside></div>`;
 };
 
@@ -463,12 +482,12 @@ V.org = () => { const q = ui.q.trim().toLowerCase(), a = (u, p) => `id="${p}-${u
 
 function render() {
   E.remind(db);
-  const f = document.activeElement?.id, p = page(), n = mine().length, un = db.cases.filter(unread).length;
+  const f = document.activeElement?.id, at = document.activeElement?.type === 'search' ? document.activeElement.selectionEnd : null, p = page(), n = mine().length, un = db.cases.filter(unread).length;
   const badge = k => k === 'todo' && n ? `<span class="n">${n}</span>` : k === 'track' && un ? `<span class="n">${un}</span>` : '', a = (k, c = '') => `<a href="#${k}" class="${c}"${k === p ? ' aria-current="page"' : ''}>${NAV[k]}${badge(k)}</a>`;
   $('side').innerHTML = `<div class="brand"><b>CGU AGE <i class="tag">測試版</i></b><small>長庚大學電子簽核系統</small></div>${btn('nav', '‹ 收起選單', { v: 1 }, 'link navx', 'id="navoff"')}${a('new', p === 'new' ? '' : 'new')}${a('todo')}${a('track')}${adm().length ? `<p>管理</p>${adm().map(k => a(k)).join('')}` : ''}<div class="fs" role="group" aria-label="字體大小">${btn('size', 'A−', { d: -1 }, '', `aria-label="縮小字體"${pt === SIZES[0] ? ' disabled' : ''}`)}<select id="fsz" aria-label="字體大小">${opt(SIZES.map(n => [n, n === 14 ? '14 號 預設' : `${n} 號`]), pt)}</select>${btn('size', 'A＋', { d: 1 }, '', `aria-label="放大字體"${pt === SIZES.at(-1) ? ' disabled' : ''}`)}</div><div class="thm" role="group" aria-label="外觀">${THEMES.map(([k, n, full]) => btn('theme', n, { t: k }, '', `id="thm-${k || 'auto'}" title="${full}" aria-label="${full}" aria-pressed="${theme === k}"`)).join('')}</div><div class="who"><span>示範身分</span><select id="who" aria-label="示範身分">${opt(db.users.map(u => [u.id, u.name]), ui.me)}</select></div>`;
   $('tabs').innerHTML = ['todo', 'new', 'track', ...adm()].map(k => `<a href="#${k}"${k === p ? ' aria-current="page"' : ''}>${NAV[k].replace('公文', k === 'new' ? '公文' : '').replace('與查閱', '').replace('單位與', '')}${badge(k)}</a>`).join('');
   $('main').innerHTML = `<div class="navbar noprint">${btn('nav', `☰ 選單${n ? ` <span class="n" aria-label="待辦 ${n} 件">${n}</span>` : ''}`, { v: 0 }, '', 'id="navon" aria-label="展開選單"')}</div>` + (err ? `<div class="err" role="alert"><ul>${err.split('；').map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '') + (E.hasRole(db, ui.me, 'form') ? numWarn() : '') + V[p]() + `<footer><p><b>CGU Approval &amp; Governance Engine</b><br>Electronic Document &amp; Form Approval System</p><p>這是測試版原型，不是校方正式系統。單位、人員與公文內容都是示範，資料只存在這個瀏覽器，請勿輸入真實公文或個資。${ui.ask === 'reset' ? `會清除所有修改。${btn('reset', '確定還原', {}, 'link red')}${btn('noask', '取消', {}, 'link')}` : btn('ask', '還原示範資料', {}, 'link')}</p></footer>`;
-  if (f) $(f)?.focus({ preventScroll: true });
+  if (f) { const x = $(f); x?.focus({ preventScroll: true }); if (at != null && x?.type === 'search') x.setSelectionRange(at, at); }
   lastPage = p; mount(); save();
 }
 const top0 = () => scrollTo(0, 0);
@@ -516,7 +535,7 @@ const A = {
   big: () => { ui.big = 1; top0(); }, small: () => { ui.big = 0; top0(); }, ltm: d => { LT().mode = d.v; },
   phrase: (d, el) => { const x = $(d.t), n = x.selectionStart || x.selectionEnd ? x.selectionStart : x.value.length; x.setRangeText(d.v, n, Math.max(n, x.selectionEnd), 'end'); x.dispatchEvent(new Event('input', { bubbles: true })); const at = x.selectionStart; setTimeout(() => { const y = $(d.t); y?.focus({ preventScroll: true }); y?.setSelectionRange(at, at); }); },
   ltdemo: () => { const def = curDef(ui.apply), b = ui.fill[ui.apply], s = def.letter.demo[E.kindOf(def, b)] || {}; if (E.kindOf(def, b) === 'contact') b.l1 ||= '發文與回文'; for (const k in s) if (E.isEmpty(b[k])) b[k] = s[k]; b._ = 1; toast('已帶入範例，只填了空白的欄位'); },
-  fill: d => { if (d.scene) { const b = (ui.fill[d.id] ||= {}); b[E.published(by(db.forms, d.id)).scenes.field] = d.scene; b._ = 1; } ui.apply = d.id; ui.act = {}; ui.big = 0; ui.q = ''; bad = []; top0(); }, unfill: () => { ui.apply = null; ui.big = 0; }, clear: () => { delete ui.fill[ui.apply]; bad = []; },
+  fill: d => { if (d.scene) { const b = (ui.fill[d.id] ||= {}); b[E.published(by(db.forms, d.id)).scenes.field] = d.scene; b._ = 1; } ui.apply = d.id; ui.act = {}; ui.big = 0; ui.q = ''; bad = []; top0(); }, nc: d => { ui.nc = d.v; ui.q = ''; }, unfill: () => { ui.apply = null; ui.big = 0; }, clear: () => { delete ui.fill[ui.apply]; bad = []; },
   submit: () => { const f = by(db.forms, ui.apply), def = E.published(f), d = prep(def, ui.fill[f.id] ||= {}); if (fails(def, d, 'submit', 'fill-' + f.id)) return; const { _, _p, _u, ...data } = d, r = E.submit(db, f.id, ui.me, { ...data, ...(_u ? { _urgent: true } : {}), _next: nextOf() }); done(r, '已送出'); prev = null; toast(E.canPull(by(db.cases, r.id), ui.me) ? '已送出。下一位開啟前，可以按「撤回修改」' : '已送出'); delete ui.fill[f.id]; ui.apply = null; ui.next = r.id; ui.st = ''; location.hash = 'track'; top0(); },
   again: d => { const c = by(db.cases, d.id), f = by(db.forms, c.form); if (!f || f.off || !E.published(f)) throw Error((f?.off && f.offNote) || '這種公文目前沒有開放申請'); ui.fill[f.id] = { ...E.copy(db, c.id, ui.me), _: 1 }; ui.apply = f.id; location.hash = 'new'; top0(); toast('已帶入上次內容，附件要重新選，機密程度已回到預設'); },
   nx: d => { ui.act.nx = d.v; if (d.v !== '*') delete ui.act.nxto; else setTimeout(() => $('nxwho')?.focus({ preventScroll: true })); },
@@ -613,6 +632,8 @@ function refresh(k, id) {
   if (!act && $('autos')) $('autos').textContent = autos(def, data);
   const n = bad.findIndex(b => b.id === id); if (n >= 0) { bad.splice(n, 1); const x = document.querySelector(`[data-box="${id}"].bad`); x?.classList.remove('bad'); x?.querySelector('.e')?.remove(); }
 }
+/* 注音等輸入法選字途中不重畫，選定後才更新搜尋結果 */
+document.addEventListener('compositionend', e => { if (e.target.dataset?.ui) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 document.addEventListener('input', e => {
   if (e.target.id === 'fsz') return; if (e.target.id === 'pz') { ui.pz = e.target.value; $('pzv').textContent = ui.pz + '%'; const sh = document.querySelector('.sheet'); if (sh) sh.style.zoom = pzoom(); else mount(); return save(); }
   const t = e.target, d = t.dataset, v = t.type === 'checkbox' ? t.checked : t.value, typing = t.matches('input:not([type=checkbox]),textarea'); prev = null;
@@ -630,7 +651,7 @@ document.addEventListener('input', e => {
     else if (t.type === 'file') { b[d.f] = [...new Set([].concat(b[d.f] || [], [...t.files].map(f => f.name)))]; render(); } else b[d.f] = v;
     touched(b, d.f); refresh(d.k, d.f);
   } else if ('attach' in d) { ui.act.files = [...new Set([...(ui.act.files || []), ...[...t.files].map(f => f.name)])]; render(); }
-  else if (d.ui) { ui[d.ui] = v; if (['q', 'fx'].includes(d.ui)) render(); }
+  else if (d.ui) { ui[d.ui] = v; if (d.ui === 'nc') ui.q = ''; if (['q', 'fx', 'nc'].includes(d.ui) && !e.isComposing) render(); }
   else if (d.fl) { FL()[d.fl] = v; ui.cs = null; $('hits').innerHTML = hits(found()); }
   else if (d.bizf) askBiz(d.bizf, { stage: d.stage, unit: v });
   else if (d.win) { const w = db.users.find(x => x.unit === d.win && x.window), n = w ? db.cases.flatMap(c => c.tasks).filter(t => t.status === 'open' && t.user === w.id).length : 0; try { setDb(E.setWindow(db, ui.me, d.win, v)); err = ''; toast(n ? `已更新。${w.name}手上還有 ${n} 件，仍由原窗口處理` : '已更新'); } catch (x) { err = x.message; top0(); } render(); }
