@@ -4,7 +4,7 @@
   const test = (name, fn) => { try { fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, error: e.message }); } };
   const assert = (v, m) => { if (!v) throw new Error(m); };
   /* 與 app.js 第一次開啟時相同的示範資料 */
-  const demo = () => [demoCo, demoBuy, demoItem, demoSplit, demoLevel, demoLetter, demoOwn, demoGen, demoSecret].reduce((d, f) => f(d), makeSeed());
+  const demo = () => [demoCo, demoBuy, demoItem, demoSplit, demoLevel, demoLetter, demoOwn, demoGen, demoSecret, demoBiz].reduce((d, f) => f(d), makeSeed());
 
   /* 依欄位型別補滿必填欄位，直到引擎不再回報缺漏 */
   function fill(db, def, scene) {
@@ -93,6 +93,10 @@
       run(); assert(d.k20 === '總務長', '沒有自動帶入'); d.e1 = '公務群組簡碼'; run(); assert(E.isEmpty(d.k20), `沿用了 ${d.k20}`);
       d.k20 = '校長'; run(); assert(d.k20 === '校長', '自己選的被清掉'); d.e1 = '手機'; run(); assert(d.k20 === '校長', '手機應由校長核決');
     });
+    test('通用公文隱藏業管功能，可以再打開', () => { const f = by(db.forms, 'fsign'), d = E.published(f); assert(E.bizHidden(db, f) && !by(d.fields, 'a7') && !d.flow.some(s => s.biz), '簽呈還看得到業管'); const x = E.setBiz(db, 'fsign', 'u18', { off: false }), d2 = E.published(by(x.forms, 'fsign')); assert(by(d2.fields, 'a7') && d2.flow.some(s => s.biz), '打不開'); const r = E.submit(x, 'fsign', 'u1', { ...fill(x, d2, ''), a7: 'hr' }); assert(approveAll(r).tasks.some(t => t.unit === 'hr'), '沒有送業管單位'); const y = E.setBiz(x, 'fsign', 'u18', { stage: 'c4', unit: 'hr' }), d3 = E.published(by(y.forms, 'fsign')); assert(!by(d3.fields, 'a7') && by(d3.flow, 'c4').unit === 'hr' && !by(d3.flow, 'c4').when, '固定單位沒有生效'); });
+    test('業管單位：維護單位可以改，別人不行', () => { for (const u of db.users) { let ok = true; try { E.setBiz(db, 'fpow', u.id, { stage: 'c4', unit: 'hr' }); } catch { ok = false; } assert(ok === (!!u.admin || u.unit === 'it'), `${u.name} 的權限不對`); } });
+    test('業管單位：只改這一張，進行中的公文不受影響', () => { const r = E.submit(db, 'fpow', 'u1', fill(db, E.published(by(db.forms, 'fpow')), '無增設緊急插座')), x = E.setBiz(r.db, 'fpow', 'u20', { stage: 'c4', unit: 'hr' }), s = id => by(E.published(by(x.forms, id)).flow, 'c4'); assert(s('fpow').unit === 'hr' && s('fpow').name === '人事室審核', '沒有改到或名稱不對'); assert(s('fcarp').unit === 'aff' && s('fcarp').name === '總務處審核', '影響到共用流程的其他表單'); assert(approveAll({ db: x, id: r.id }).tasks.every(t => t.unit !== 'hr'), '進行中的公文被改到'); const n = E.submit(x, 'fpow', 'u1', fill(x, E.published(by(x.forms, 'fpow')), '無增設緊急插座')); assert(approveAll(n).tasks.some(t => t.unit === 'hr'), '新公文沒有送新單位'); assert(x.bizLog.at(-1).user === 'u20' && E.state(x, by(x.forms, 'fpow')) === 'live', '沒有紀錄或沒有發布'); const y = E.setBiz(x, 'fpow', 'u20', { stage: 'c4', unit: 'aff' }); assert(!Object.keys(by(y.forms, 'fpow').biz.units).length && by(E.published(by(y.forms, 'fpow')).flow, 'c4').name === '總務處審核', '改不回來'); });
+    test('業管單位：固定關卡不能隱藏，未發布的修改不會被帶出去', () => { const no = (d, c, m) => { let e; try { E.setBiz(d, 'fpow', 'u18', c); } catch (x) { e = x; } assert(e, m); }; no(db, { off: true }, '固定關卡被隱藏'); no(db, { stage: 'c4', unit: '' }, '可以清空'); no(db, { stage: 'c5', unit: 'hr' }, '改到非業管關卡'); const d = structuredClone(db); by(d.formTpls, 'tfpow').fields[0].label = '未發布'; no(d, { stage: 'c4', unit: 'hr' }, '把未發布的修改發布了'); });
     /* 走到秘書室關卡：簽呈由校長核決時會經過秘書室 */
     const toSec = (patch = {}) => { const def = E.published(by(db.forms, 'fsign')), d = { ...fill(db, def, ''), ...patch }; let r = E.submit(db, 'fsign', 'u1', d); for (let i = 0; i < 20; i++) { const t = open(r); if (by(r.db.users, t.user).unit === 'secd') return r; r = E.act(r.db, r.id, t.id, t.user, { type: 'approve', decide: 'keep', comment: '主管意見' }); } throw new Error('沒有到秘書室'); };
     test('預審包：只有輪到的秘書室人員可以下載', () => { const r = toSec(), c = by(r.db.cases, r.id), now = open(r).user; for (const u of r.db.users) assert(CasePack.canUse(r.db, c, u.id) === (u.id === now), `${u.name} 的權限不對`); let e; try { CasePack.pack(r.db, r.id, 'u1'); } catch (x) { e = x; } assert(e, '申請人竟然可以下載'); });

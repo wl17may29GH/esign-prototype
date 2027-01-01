@@ -615,11 +615,56 @@
     db.formTpls.push({ id: 'tf' + key, name, fields: d.fields, ...(d.scenes ? { scenes: d.scenes } : {}) }); db.flowTpls.push({ id: 'tw' + key, name: name + '流程', slots, flow: d.flow });
     return { formTpl: 'tf' + key, flowTpl: 'tw' + key, map, fill, also };
   }
+  /* 業管單位：流程只標示哪幾關是業管關卡（biz），由哪個單位審核記在各張公文（doc.biz.units），所以共用流程的表單互不影響。
+     通用公文（分類為一般公文）預設隱藏「由申請人選業管單位」；固定要審核的業管關卡不能隱藏 */
+  const GENERAL = '一般公文', isBiz = s => s.type === 'unit' && !!s.biz;
+  const bizOf = (db, doc) => (by(db.flowTpls, doc.flowTpl)?.flow || []).filter(isBiz);
+  const canHide = (db, doc) => { const l = bizOf(db, doc); return l.length > 0 && l.every(s => s.from === 'field'); };
+  const bizHidden = (db, doc) => canHide(db, doc) && (doc.biz?.off ?? doc.cat === GENERAL);
+  const canBiz = (db, userId) => { const u = by(db.users, userId); return !!u && (!!u.admin || (!!u.unit && (db.bizUnits || []).includes(u.unit))); };
+  /* 關卡名稱含原單位時跟著改，例如「總務處審核」改成「人事室審核」 */
+  function bizName(db, s, to) {
+    if (s.from === 'field') return s.name;
+    for (const id of lineage(db, s.unit)) { const n = by(db.units, id)?.name; if (n && s.name.startsWith(n)) return by(db.units, id === s.unit ? to : office(db, to)).name + s.name.slice(n.length); }
+    return s.name;
+  }
+  function applyBiz(db, doc, fields, flow) {
+    const off = bizHidden(db, doc), gone = new Set(), cut = new Set();
+    for (const s of flow.filter(isBiz)) {
+      const u = by(db.units, doc.biz?.units?.[s.id])?.id; if (!off && !u) continue;
+      if (s.from === 'field') { gone.add(doc.map?.[s.field]); if (s.when?.field === s.field) delete s.when; }
+      if (off) { cut.add(s.id); continue; }
+      s.name = bizName(db, s, u); Object.assign(s, { from: 'fixed', unit: u }); delete s.field;
+    }
+    fields = fields.filter(f => !gone.has(f.id) && !cut.has(f.fillAt));
+    fields.forEach(f => { if (f.alsoAt) { f.alsoAt = f.alsoAt.filter(x => !cut.has(x)); if (!f.alsoAt.length) delete f.alsoAt; } });
+    return { fields, flow: flow.filter(s => !cut.has(s.id)) };
+  }
+  /* 調整業管單位並直接發布；只影響之後送出的公文。change：{ stage, unit } 或 { off } */
+  function setBiz(db0, docId, userId, change) {
+    const db = structuredClone(db0), doc = by(db.forms, docId) || fail('找不到這張表單');
+    if (!canBiz(db, userId)) fail('只有系統維護單位可以調整業管單位');
+    if (state(db, doc) !== 'live') fail(`「${doc.name}」停用中，或有其他尚未發布的修改，請先由權責單位處理`);
+    const b = structuredClone(doc.biz || {}), name = id => by(db.units, id)?.name || '由申請人選擇'; let text;
+    if ('off' in change) {
+      if (!canHide(db, doc)) fail('這張表單的業管審核是固定關卡，不能隱藏');
+      b.off = !!change.off; text = change.off ? '隱藏業管功能' : '顯示業管功能';
+    } else {
+      const s = by(bizOf(db, doc), change.stage) || fail('找不到這個業管關卡'), was = b.units?.[s.id] || (s.from === 'field' ? '' : s.unit), to = change.unit || '';
+      if (to ? !by(db.units, to) : s.from !== 'field') fail('請選擇業管單位');
+      if (to) { windowOf(db, to); const need = Math.max(...[s.level, ...(s.rules || []).map(r => r.level)].map(Number)); if (need && !superior(db, to, need - 1)) fail(`「${name(to)}」找不到${db.levels[need - 1]}，不能完成這一關的審核`); }
+      b.units = { ...b.units }; if (to && !(s.from !== 'field' && to === s.unit)) b.units[s.id] = to; else delete b.units[s.id];
+      text = `${s.name}：${name(was)} 改為 ${name(to)}`;
+    }
+    doc.biz = b; (db.bizLog ||= []).push({ at: db.now || Date.now(), user: userId, form: docId, text });
+    return publish(db, docId);
+  }
   function compile(db, doc) {
     const ft = by(db.formTpls, doc.formTpl), wt = by(db.flowTpls, doc.flowTpl), errs = [];
     if (!ft || !wt) return { def: null, errs: [!ft && '請選擇表單', !wt && '請選擇流程'].filter(Boolean) };
-    const fields = structuredClone(ft.fields), flow = structuredClone(wt.flow);
+    let fields = structuredClone(ft.fields), flow = structuredClone(wt.flow);
     fields.forEach(f => { if (!isInput(f)) return; if (doc.fill?.[f.id]) f.fillAt = doc.fill[f.id]; if (doc.also?.[f.id]?.length) f.alsoAt = doc.also[f.id]; });
+    ({ fields, flow } = applyBiz(db, doc, fields, flow));
     const missing = new Set();
     flow.forEach(s => each(s, (o, p) => {
       const slot = by(wt.slots, o[p]), f = by(fields, doc.map?.[o[p]]);
@@ -641,6 +686,7 @@
       if (f) map[s.id] = f.id;
     }
     doc.map = map;
+    for (const k of Object.keys(doc.biz?.units || {})) if (!by(wt?.flow || [], k)) delete doc.biz.units[k];
     for (const k of Object.keys(doc.co || {})) if (!by(wt?.flow || [], k)) delete doc.co[k];
     for (const k of Object.keys(doc.fill || {})) if (!by(ft?.fields || [], k) || !by(wt?.flow || [], doc.fill[k])) delete doc.fill[k];
     for (const k of Object.keys(doc.also || {})) { doc.also[k] = by(ft?.fields || [], k) ? doc.also[k].filter(x => by(wt?.flow || [], x)) : []; if (!doc.also[k].length) delete doc.also[k]; }
@@ -698,5 +744,5 @@
     });
   }
 
-  root.Engine = { ctx, NUM, number, serial, usage, tips, kindOf, sceneOf, docsOf, docField, presetIds, compose, sample, preset, eq, linked, useGroup, syncGroup, relabel, OPS, by, test, visible, place, problems, ahead, isInput, editable, locked, derive, sysValue, pending, canView, check, submit, act, copy, isSecret, withdraw, pull, canPull, urgent, targets, initiator, lastRun, opens, proxiesOf, coTo, iso, depOn, covers, taskOf, due, remind, filesOf, isCo, allowed, forecast, lint, split, compile, autoMap, state, publish, parseFields, defOf, published, isEmpty };
+  root.Engine = { ctx, NUM, number, serial, usage, tips, kindOf, sceneOf, docsOf, docField, presetIds, compose, sample, preset, eq, linked, useGroup, syncGroup, relabel, OPS, by, test, visible, place, problems, ahead, isInput, editable, locked, derive, sysValue, pending, canView, check, submit, act, copy, isSecret, withdraw, pull, canPull, urgent, targets, initiator, lastRun, opens, proxiesOf, coTo, iso, depOn, covers, taskOf, due, remind, filesOf, isCo, allowed, forecast, lint, split, compile, GENERAL, bizOf, bizHidden, canHide, canBiz, setBiz, autoMap, state, publish, parseFields, defOf, published, isEmpty };
 })(typeof window === 'undefined' ? globalThis : window);

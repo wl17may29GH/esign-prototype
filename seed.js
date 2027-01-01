@@ -87,7 +87,7 @@
     r = E.submit(r.db, 'froom', 'u1', { b1: '新生說明會彩排', b2: '', b3: '60', b4: ['投影機'], b5: [['A101', '13:00', '17:00']], ...{ b2: '2027-01-08' } });
     r.db.now = t0 + 40 * H;
     r.db = root.demoOffUnit(r.db); r.db.now = t0 + 42 * H; r.db = root.demoCo(r.db); r.db.demo2 = r.db.demo3 = r.db.demo4 = true;
-    r.db = root.demoLevel(root.demoSplit(r.db)); r.db.demo5 = r.db.demo6 = true; r.db = root.demoLetter(r.db); r.db.demo7 = true; r.db = root.demoOwn(r.db); r.db.demo8 = true; r.db = root.demoGen(r.db); r.db.demo9 = true;
+    r.db = root.demoLevel(root.demoSplit(r.db)); r.db.demo5 = r.db.demo6 = true; r.db = root.demoLetter(r.db); r.db.demo7 = true; r.db = root.demoOwn(r.db); r.db.demo8 = true; r.db = root.demoGen(r.db); r.db.demo9 = true; r.db = root.demoSecret(r.db); r.db.demo10 = r.db.demo11 = true; r.db = root.demoBiz(r.db); r.db.demo12 = true;
     return r.db;
   };
   /* 請購單：種類、主旨格式、說明重點、應附文件、經費別與核決層級依秘書室「公文」網頁和請購單範例頁（2026-12-30 讀取）整理，文字經過改寫。
@@ -373,6 +373,16 @@
       t.fields.push({ id: E.by(t.fields, 'k3') ? 'k3s' : 'k3', label: '機密程度', type: 'select', options: ['非機密', '機密'], required: true });
       if (live) db = E.publish(db, id);
     }
+    return db;
+  };
+  /* 使用者 2027-01-01 決定：業管審核用在表單，通用公文先隱藏；各表單的業管單位由系統維護單位調整。
+     哪幾關算業管關卡依現有流程標示；由資訊中心維護是示範設定 */
+  root.demoBiz = function (db0) {
+    const E = root.Engine; let db = structuredClone(db0); const live = db.forms.filter(f => E.state(db, f) === 'live').map(f => f.id), hit = [];
+    const mark = { twpres: ['c4'], twhr: ['c4'], twhrc: ['c4'], twga: ['c4'], twgap: ['c4'], twgad: ['c4'], twurg: ['c4'], twsci: ['c4'], twtick: ['c4'], twdorm: ['c8', 'c9', 'c4'], twpress: ['c4'] };
+    for (const [w, ids] of Object.entries(mark)) for (const s of E.by(db.flowTpls, w)?.flow || []) if (ids.includes(s.id) && s.type === 'unit' && s.biz == null) { s.biz = true; hit.push(w); }
+    db.bizUnits ||= E.by(db.units, 'it') ? ['it'] : [];
+    for (const id of live) if (hit.includes(E.by(db.forms, id).flowTpl)) db = E.publish(db, id);
     return db;
   };
   /* 示範：會簽單位附檔並由主管退回，回到發動會簽的主管 */

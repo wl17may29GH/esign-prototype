@@ -4,7 +4,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const FT = { text: '短文字', textarea: '長文字', number: '數字', date: '日期', select: '選一項', checks: '可選多項', unit: '單位', units: '多個單位', users: '多位人員', table: '明細表', file: '附件', heading: '段落標題', note: '說明文字', sys: '系統帶入', colog: '會簽意見表' };
 const ST = { chain: '主管逐級簽核', unit: '交給單位辦理', counter: '多單位會簽', person: '指定人員簽核', auto: '系統自動' };
 const AU = { number: '取得公文編號（送出時已取號，可省略）', grant: '分送其他人查閱', notify: '通知所有簽核人員' }, CS = { running: '進行中', returned: '等你修正', done: '已核准', withdrawn: '已撤案' };
-const NAV = { todo: '輪到我', new: '開新公文', track: '追蹤與查閱', forms: '設計表單', flows: '設計流程', publish: '發布公文', org: '單位與人員' }, ADMIN = ['forms', 'flows', 'publish', 'org'];
+const NAV = { todo: '輪到我', new: '開新公文', track: '追蹤與查閱', forms: '設計表單', flows: '設計流程', publish: '發布公文', biz: '業管單位', org: '單位與人員' }, ADMIN = ['forms', 'flows', 'publish', 'biz', 'org'];
 const DS = { live: '使用中', stale: '有修改還沒發布', new: '還沒發布', off: '已停用' };
 const SLOT = ['select', 'number', 'text', 'date', 'checks', 'unit', 'units', 'users'];
 const freshUi = () => ({ v: 2, me: 'u1', q: '', st: '', fill: {}, act: {}, seen: {}, sel: '', tab: 'edit', cs: null, apply: null, form: null, flow: null, doc: null, paste: '', json: '', ins: null });
@@ -41,6 +41,7 @@ if (!S.db.demo8) { try { S.db = demoOwn(S.db); S.db.demo8 = true; } catch (e) { 
 if (!S.db.demo9) { try { S.db = demoGen(S.db); S.db.demo9 = true; } catch (e) { console.warn(e.message); } }
 if (!S.db.demo10) { try { S.db = demoSecret(S.db); S.db.demo10 = true; } catch (e) { console.warn(e.message); } }
 if (!S.db.demo11) { try { S.db = demoGen(S.db, ['ftel', 'fpress']); S.db.demo11 = true; } catch (e) { console.warn(e.message); } }
+if (!S.db.demo12) { try { S.db = demoBiz(S.db); S.db.demo12 = true; } catch (e) { console.warn(e.message); } }
 let db, ui;
 const bind = () => { db = S.db; ui = S.ui; db.look = 3; }; bind();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -65,7 +66,8 @@ const btn = (a, t, d = {}, c = '', x = '') => `<button type="button" class="${c}
 const units = () => db.units.map(u => [u.id, u.name, unit(u.parent)?.name || '']);
 const people = l => l.map(u => [u.id, u.name, unit(u.unit)?.name || '']);
 const uname = id => user(id)?.name || '已移除的人員', unames = l => (l || []).map(x => unit(x)?.name || '已移除的單位').join('、');
-const page = () => { const h = location.hash.slice(1); return NAV[h] && (me().admin || !ADMIN.includes(h)) ? h : 'todo'; };
+const adm = () => ADMIN.filter(k => me().admin || (k === 'biz' && E.canBiz(db, ui.me)));
+const page = () => { const h = location.hash.slice(1); return NAV[h] && (!ADMIN.includes(h) || adm().includes(h)) ? h : 'todo'; };
 const title = c => { const d = E.defOf(db, c); if (d.letter) { const l = E.visible(d, c.data).live; if (l.a1 || l.r1) return (l.a1 || l.r1).replace(/\s*\n\s*/g, ' '); } const f = d.fields.find(f => f.type === 'text' && f.label === '主旨') || d.fields.find(f => f.type === 'text' && f.required) || d.fields.find(f => f.type === 'text'); return (f && c.data[f.id]) || by(db.forms, c.form)?.name || '公文'; };
 const mineT = c => E.taskOf(db, c, ui.me), since = t => t.back || t.at;
 const nowAt = (c, t) => { const p = E.proxiesOf(db, c, t).map(uname).join('、'); return uname(t.user) + (p ? `（${p}代理中）` : ''); };
@@ -323,7 +325,7 @@ function stagePanel(s, t) {
   ${['chain', 'unit'].includes(s.type) ? `${sel(s, 'level', '通常簽到哪一級', lv0)}<div><div class="l">例外情況，第一條符合的生效</div>${(s.rules || []).map((r, i) => `<div class="cond">${cond(r, t.slots, 'rules', i)}<select id="${s.id}-rl${i}" aria-label="簽到" data-c="rules" data-i="${i}" data-p="level">${opt(lv0.map(([k, n]) => [k, k ? '簽到' + n : '不管制']), r.level)}</select>${btn('ruledel', '移除', { i }, 'link')}</div>`).join('')}${btn('ruleadd', '新增例外', {}, 'link')}</div>` : ''}
   <div><div class="l">什麼時候需要這一關</div><div class="cond">${cond(s.when, t.slots, 'when')}</div></div>
   ${asks(s) ? sel(s, 'coTo', '會簽單位簽到哪一級（各種公文可另外調整）', coOpts(), null, coOf(s)) : ''}
-  ${human ? `<details${ui.adv ? ' open' : ''} id="adv"><summary>更多設定</summary><div style="display:grid;gap:14px">${s.type === 'counter' ? sel(s, 'mode', '會簽順序', [['parallel', '同時'], ['serial', '依序']]) + ck(s, 'recheck', '會簽後回到發動會簽的主管', s.recheck !== false) : ''}${['chain', 'unit'].includes(s.type) ? sel(s, 'coField', '經辦可建議會簽單位，記在', bt('units'), '不使用') + (s.coField ? sel(s, 'coAt', '由哪一級決定送出', lv, '核決主管') : '') : ''}${s.type === 'person' && !s.allowCounter ? '' : sel(s, 'offUnit', '層級足夠，但不是該單位主管時', OFF, null, s.offUnit || 'ask')}<div>${s.type === 'unit' ? ck(s, 'skipOwn', '提案單位就是這個單位時，略過這一關的審核，需要時直接往上呈') : ''}${ck(s, 'allowReturn', '可以退回', s.allowReturn !== false)}${ck(s, 'allowAdd', '可以先請人加簽')}${ck(s, 'allowCounter', '主管可以臨時會簽其他單位', !!E.opens(s))}</div>${inp(s, 'days', '超過幾天就催辦，空白為沿用共用天數', 'inputmode="numeric"')}</div></details>` : ''}${move(s, t.flow)}`;
+  ${human ? `<details${ui.adv ? ' open' : ''} id="adv"><summary>更多設定</summary><div style="display:grid;gap:14px">${s.type === 'counter' ? sel(s, 'mode', '會簽順序', [['parallel', '同時'], ['serial', '依序']]) + ck(s, 'recheck', '會簽後回到發動會簽的主管', s.recheck !== false) : ''}${['chain', 'unit'].includes(s.type) ? sel(s, 'coField', '經辦可建議會簽單位，記在', bt('units'), '不使用') + (s.coField ? sel(s, 'coAt', '由哪一級決定送出', lv, '核決主管') : '') : ''}${s.type === 'person' && !s.allowCounter ? '' : sel(s, 'offUnit', '層級足夠，但不是該單位主管時', OFF, null, s.offUnit || 'ask')}<div>${s.type === 'unit' ? ck(s, 'biz', '這是業管單位關卡，可在「業管單位」依表單指定單位') + ck(s, 'skipOwn', '提案單位就是這個單位時，略過這一關的審核，需要時直接往上呈') : ''}${ck(s, 'allowReturn', '可以退回', s.allowReturn !== false)}${ck(s, 'allowAdd', '可以先請人加簽')}${ck(s, 'allowCounter', '主管可以臨時會簽其他單位', !!E.opens(s))}</div>${inp(s, 'days', '超過幾天就催辦，空白為沿用共用天數', 'inputmode="numeric"')}</div></details>` : ''}${move(s, t.flow)}`;
 }
 const head = (t, back) => `<div class="top"><div>${btn('untpl', back, {}, 'link')}<h1>${esc(t.name)}</h1><small>${t.group ? `欄位組，${E.linked(db, t).length ? `「${esc(E.linked(db, t).map(x => x.name).join('」「'))}」正在使用。改好後按「套用到表單」。` : '還沒有表單使用。'}` : usedBy(t).length ? `「${esc(usedBy(t).map(f => f.name).join('」「'))}」正在使用。修改後到「發布公文」發布才會生效。` : '還沒有公文使用。'}</small></div><div class="row" id="dh">${tools()}</div></div><div class="seg" style="margin-bottom:1.125rem">${[['edit', '編輯'], ...(t.slots || t.group ? [] : [['scene', '預設與情境']]), ['try', '試用'], ['more', '名稱與備份']].map(([k, n]) => btn('tab', n, { t: k }, '', `aria-pressed="${ui.tab === k}"`)).join('')}</div>`;
 const tools = () => `${btn('undo', '復原', {}, '', undo.length ? '' : 'disabled')}${btn('duptpl', '另存一份')}${ed()?.group && E.linked(db, ed()).length ? btn('sync', `套用到 ${E.linked(db, ed()).length} 張表單`, {}, 'go') : ''}`;
@@ -377,6 +379,23 @@ V.publish = () => {
   <aside><h2>${esc(tester().name)}申請時</h2>${def && !errs.length ? `<div id="plan">${route(f.id, prep(def, ui.fill['p' + f.id] ||= {}), def)}</div><small>依預設內容試算。要試不同條件，請到流程的「試用」。</small>` : '<p class="mute">設定完成後會顯示流程。</p>'}</aside></div>`;
 };
 const depSay = p => { const d = E.iso(Date.now()); return !p.user || !p.to || !p.from || !p.until ? '尚未設定完成' : p.user === p.to ? '不能代理自己' : p.from > p.until ? '日期前後顛倒' : d < p.from ? '尚未開始' : d > p.until ? '已結束' : '代理中'; };
+/* 業管單位：每張表單各自指定，改了直接發布 */
+V.biz = () => {
+  const l = db.forms.filter(f => E.published(f) && !f.off), need = l.filter(f => E.bizOf(db, f).length && f.cat !== E.GENERAL), gen = l.filter(f => f.cat === E.GENERAL), none = l.filter(f => !E.bizOf(db, f).length && f.cat !== E.GENERAL), names = x => x.map(u => unit(u)?.name).filter(Boolean).join('、');
+  const rows = f => E.bizOf(db, f).map(s => { const u = f.biz?.units?.[s.id] || (s.from === 'field' ? '' : s.unit), st = E.state(db, f); return `<tr><td><b>${esc(f.name)}</b><small style="display:block">${esc(f.cat || '其他')}</small></td><td>${esc(by(E.published(f).flow, s.id)?.name || s.name)}</td><td><select id="bz-${f.id}-${s.id}" data-bizf="${f.id}" data-stage="${s.id}" aria-label="${esc(f.name)}，${esc(s.name)}的業管單位"${st === 'live' ? '' : ' disabled'}>${opt(units(), u, s.from === 'field' ? '由申請人選擇' : null)}</select>${st === 'live' ? '' : '<small>有其他尚未發布的修改，請先由權責單位發布</small>'}</td></tr>`; }).join('');
+  const table = x => `<div class="scroll"><table><thead><tr><th>表單</th><th>關卡</th><th>業管單位</th></tr></thead><tbody>${x.map(rows).join('')}</tbody></table></div>`;
+  return `<h1>業管單位</h1><p>指定各表單由哪個單位負責審核。修改後立即生效，只影響之後送出的公文；進行中的公文照原設定走完。</p>
+  <section class="box" style="max-width:40rem"><h2>系統維護單位</h2>${me().admin ? `<p>這些單位的人員可以修改本頁設定，但不能設計表單或流程。</p>${pick('bizu', units(), db.bizUnits, { t: 'bizu' }, '輸入單位名稱')}` : `<p style="margin:0">目前由${esc(names(db.bizUnits || []))}維護。要調整維護單位，請洽可設計與發布的人員。</p>`}</section>
+  <h2>表單</h2><p>換單位時，關卡名稱會一起改。表單說明和「由誰核決」選項裡的文字不會自動改，需要到「設計表單」調整。</p>${table(need)}
+  ${none.length ? `<p class="mute" style="margin-top:0.875rem">流程沒有業管關卡：${esc(none.map(f => f.name).join('、'))}。需要時，請到「設計流程」加入。</p>` : ''}
+  <h2 style="margin-top:2.25rem">通用公文</h2><p>通用公文不是依單位規章設計的表單，預設不顯示業管功能。</p>${gen.map(f => { const h = E.bizHidden(db, f); return `<div class="row" style="min-height:3rem"><b>${esc(f.name)}</b>${E.canHide(db, f) ? `<span class="tag">${h ? '已隱藏' : '顯示中'}</span>${btn('bizoff', h ? '顯示業管功能' : '隱藏業管功能', { id: f.id, v: h ? '' : 1 }, 'link')}` : '<small>流程沒有業管關卡</small>'}</div>`; }).join('')}${gen.some(f => E.canHide(db, f) && !E.bizHidden(db, f)) ? table(gen.filter(f => E.canHide(db, f) && !E.bizHidden(db, f))) : ''}
+  ${db.bizLog?.length ? `<details class="more"><summary>異動紀錄</summary>${[...db.bizLog].reverse().slice(0, 50).map(x => `<p style="margin:0 0 6px"><b>${esc(by(db.forms, x.form)?.name || '已刪除')}</b>，${esc(x.text)}<small style="display:block">${esc(uname(x.user))}，${when(x.at)}</small></p>`).join('')}</details>` : ''}`;
+};
+function askBiz(id, c) {
+  const f = by(db.forms, id), s = 'stage' in c && by(E.bizOf(db, f), c.stage), was = s && (f.biz?.units?.[s.id] || (s.from === 'field' ? '' : s.unit)), n = u => unit(u)?.name || '由申請人選擇';
+  $('dlg').innerHTML = `<h2 id="dlgh">${s ? '要更換業管單位嗎？' : c.off ? '要隱藏業管功能嗎？' : '要顯示業管功能嗎？'}</h2><p>「${esc(f.name)}」${s ? `的業管單位，由${esc(n(was))}改為${esc(n(c.unit))}` : c.off ? '的申請人將看不到業管單位欄位，流程也不經過業管單位' : '的申請人可以選擇需要審核的業管單位'}。之後送出的公文適用。</p><div class="row">${btn('bizok', '確定', { id, ...(s ? { stage: c.stage, unit: c.unit } : { off: c.off ? 1 : '' }) }, 'go')}${btn('nodlg', '取消', {}, 'link')}</div>`;
+  if (!$('dlg').open) $('dlg').showModal();
+}
 V.org = () => { const q = ui.q.trim().toLowerCase(), a = (u, p) => `id="${p}-${u.id}" data-org="users" data-id="${u.id}" data-p="${p}"`;
   return `<h1>單位與人員</h1><p>簽核人依單位、職級和主管身分自動找出，組織異動時改這裡，流程不必重做。</p><input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找人員或單位" aria-label="搜尋" style="max-width:26.25rem;margin-bottom:1.5rem">
   <div class="row"><h2>人員</h2>${btn('useradd', '新增人員', {}, 'push')}</div><div class="scroll"><table><tr><th>職稱</th><th>單位</th><th>職級</th><th>主管</th><th>收件窗口</th><th>可設計與發布</th></tr>${db.users.filter(u => !q || (u.name + (unit(u.unit)?.name || '')).toLowerCase().includes(q)).map(u => `<tr><td><input ${a(u, 'name')} aria-label="職稱" value="${esc(u.name)}"></td><td><select ${a(u, 'unit')} aria-label="單位">${opt(units(), u.unit, '未指定')}</select></td><td><select ${a(u, 'level')} aria-label="職級">${opt(db.levels.map((n, i) => [i + 1, n]), u.level)}</select></td>${['manager', 'window', 'admin'].map((p, i) => `<td><input type="checkbox" ${a(u, p)} aria-label="${['主管', '收件窗口', '可設計與發布'][i]}"${u[p] ? ' checked' : ''}></td>`).join('')}</tr>`).join('')}</table></div>
@@ -387,8 +406,8 @@ function render() {
   E.remind(db);
   const f = document.activeElement?.id, p = page(), n = mine().length, un = db.cases.filter(unread).length;
   const badge = k => k === 'todo' && n ? `<span class="n">${n}</span>` : k === 'track' && un ? `<span class="n">${un}</span>` : '', a = (k, c = '') => `<a href="#${k}" class="${c}"${k === p ? ' aria-current="page"' : ''}>${NAV[k]}${badge(k)}</a>`;
-  $('side').innerHTML = `<div class="brand"><b>CGU AGE <i class="tag hot">測試版</i></b><small>長庚大學電子簽核系統</small></div>${a('new', p === 'new' ? '' : 'new')}${a('todo')}${a('track')}${me().admin ? `<p>管理</p>${ADMIN.map(k => a(k)).join('')}` : ''}<div class="fs" role="group" aria-label="字體大小">${btn('size', 'A−', { d: -1 }, '', `aria-label="縮小字體"${size === SIZES[0] ? ' disabled' : ''}`)}<select id="fsz" aria-label="字體大小">${opt(SIZES.map(n => [n, n === 16 ? '16 預設' : `${n} px`]), size)}</select>${btn('size', 'A＋', { d: 1 }, '', `aria-label="放大字體"${size === SIZES.at(-1) ? ' disabled' : ''}`)}</div><div class="who"><span>示範身分</span><select id="who" aria-label="示範身分">${opt(db.users.map(u => [u.id, u.name]), ui.me)}</select></div>`;
-  $('tabs').innerHTML = ['todo', 'new', 'track', ...(me().admin ? ADMIN : [])].map(k => `<a href="#${k}"${k === p ? ' aria-current="page"' : ''}>${NAV[k].replace('公文', k === 'new' ? '公文' : '').replace('與查閱', '').replace('單位與', '')}${badge(k)}</a>`).join('');
+  $('side').innerHTML = `<div class="brand"><b>CGU AGE <i class="tag hot">測試版</i></b><small>長庚大學電子簽核系統</small></div>${a('new', p === 'new' ? '' : 'new')}${a('todo')}${a('track')}${adm().length ? `<p>管理</p>${adm().map(k => a(k)).join('')}` : ''}<div class="fs" role="group" aria-label="字體大小">${btn('size', 'A−', { d: -1 }, '', `aria-label="縮小字體"${size === SIZES[0] ? ' disabled' : ''}`)}<select id="fsz" aria-label="字體大小">${opt(SIZES.map(n => [n, n === 16 ? '16 預設' : `${n} px`]), size)}</select>${btn('size', 'A＋', { d: 1 }, '', `aria-label="放大字體"${size === SIZES.at(-1) ? ' disabled' : ''}`)}</div><div class="who"><span>示範身分</span><select id="who" aria-label="示範身分">${opt(db.users.map(u => [u.id, u.name]), ui.me)}</select></div>`;
+  $('tabs').innerHTML = ['todo', 'new', 'track', ...adm()].map(k => `<a href="#${k}"${k === p ? ' aria-current="page"' : ''}>${NAV[k].replace('公文', k === 'new' ? '公文' : '').replace('與查閱', '').replace('單位與', '')}${badge(k)}</a>`).join('');
   $('main').innerHTML = (err ? `<div class="err" role="alert"><ul>${err.split('；').map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '') + (me().admin ? numWarn() : '') + V[p]() + `<footer><p><b>CGU Approval &amp; Governance Engine</b><br>Electronic Document &amp; Form Approval System</p><p>這是測試版原型，不是校方正式系統。單位、人員與公文內容都是示範，資料只存在這個瀏覽器，請勿輸入真實公文或個資。${ui.ask === 'reset' ? `會清除所有修改。${btn('reset', '確定還原', {}, 'link red')}${btn('noask', '取消', {}, 'link')}` : btn('ask', '還原示範資料', {}, 'link')}</p></footer>`;
   if (f) $(f)?.focus({ preventScroll: true });
   mount(); save();
@@ -407,6 +426,7 @@ const viewing = () => { const c = by(db.cases, ui.cs); if (!c || !E.canView(db, 
 const done = (r, m) => { linkFiles(r); prev = { db: S.db, me: ui.me, cs: ui.cs, page: page() }; setDb(r.db); ui.act = {}; bad = []; toast(m, true); };
 const openTpl = id => { ui[isFlow() ? 'flow' : 'form'] = id; ui.sel = ''; ui.tab = 'edit'; ui.sc = 0; ui.json = ''; ui.ins = null; undo = []; top0(); };
 function setPick(d, fn) {
+  if (d.t === 'bizu') { if (!me().admin) throw Error('只有可設計與發布的人員可以指定維護單位'); db.bizUnits = fn(db.bizUnits || []); return; }
   if (d.t === 'co') { const f = curDoc(), o = ((f.co ||= {})[d.s] ||= {}); (o.units ||= {})[d.v] = coOf({ coTo: o.to ?? coOf(by(by(db.flowTpls, f.flowTpl).flow, d.s)) }); return; }
   if (d.t === 'stage') { const s = by(touch().flow, ui.sel); s.units = fn(s.units || []); }
   else if (d.t === 'scene') { const s = curScene(touch()); s.preset[d.p] = fn(s.preset[d.p] || []); }
@@ -457,6 +477,8 @@ const A = {
     Files.save(await Files.zip([{ path: '公文內容.md', data: CasePack.markdown(p) }, { path: 'case.json', data: JSON.stringify(p, null, 2) }, ...z]), `${caseName(c)}_R${p.round}_預審包.zip`);
     toast(z.length < l.length ? `已下載，其中 ${l.length - z.length} 個附件只有檔名，沒有檔案` : '已下載公文與附件');
   },
+  bizoff: d => askBiz(d.id, { off: !!d.v }),
+  bizok: d => { $('dlg').close(); $('dlg').innerHTML = ''; setDb(E.setBiz(db, d.id, ui.me, 'stage' in d ? { stage: d.stage, unit: d.unit } : { off: !!d.off })); toast('已更新，之後送出的公文適用'); },
   wdask: () => { const c = viewing(); $('dlg').innerHTML = `<h2 id="dlgh">確定要撤案，整件不再辦理嗎？</h2>${E.canPull(c, ui.me) ? '<p>只是要修改內容，請取消，改按「撤回修改」。</p>' : ''}<p>「${esc(title(c))}」會停止簽核，並從所有人的待辦移除。公文、編號和簽核紀錄都會保留，可在「追蹤與查閱」找到。撤案後不能恢復，要再辦請複製成新公文。</p><label for="wdr">撤案原因，可不填。看得到這件公文的人都會看到</label><textarea id="wdr" maxlength="500"></textarea><div class="row">${btn('withdraw', '確定撤案', {}, 'go')}${btn('nodlg', '取消', {}, 'link')}</div>`; if (!$('dlg').open) $('dlg').showModal(); },
   withdraw: () => { const why = $('wdr')?.value; $('dlg').close(); $('dlg').innerHTML = ''; done(E.withdraw(db, ui.cs, ui.me, why), '已撤案'); prev = null; toast('已撤案，紀錄保留在「追蹤與查閱」'); if (page() === 'todo') { ui.next = ui.cs; location.hash = 'track'; } top0(); },
   pull: () => { const id = ui.cs, c0 = by(db.cases, id), old = c0.undo?.was && c0.log.slice(c0.undo.n).find(l => l.user)?.text; done(E.pull(db, id, ui.me), '已撤回，可以修改後再送出'); if (old) ui.act.comment = old; if (mineT(by(db.cases, id))) { ui.next = id; if (page() === 'todo') { ui.cs = id; delete ui.next; } else { ui.keep = old || ''; location.hash = 'todo'; } } top0(); },
@@ -540,6 +562,7 @@ document.addEventListener('input', e => {
   } else if ('attach' in d) { ui.act.files = [...new Set([...(ui.act.files || []), ...[...t.files].map(f => f.name)])]; render(); }
   else if (d.ui) { ui[d.ui] = v; if (['q', 'fx'].includes(d.ui)) render(); }
   else if (d.fl) { FL()[d.fl] = v; ui.cs = null; $('hits').innerHTML = hits(found()); }
+  else if (d.bizf) askBiz(d.bizf, { stage: d.stage, unit: v });
   else if (d.rem) db.remind[d.rem] = v;
   else if (d.act) ui.act[d.act] = v;
   else if (d.meta) { if (last !== t.id) touch(); ed()[d.meta] = v; document.querySelector('.top h1').textContent = v; }
@@ -580,6 +603,8 @@ document.addEventListener('input', e => {
   if ($('dh')) $('dh').innerHTML = tools();
   last = t.id; save();
 });
+/* 按 Esc 關閉對話方塊時，畫面回到目前的設定 */
+document.addEventListener('cancel', e => { if (e.target.id === 'dlg') setTimeout(render); }, true);
 document.addEventListener('keydown', e => {
   if (e.target.matches?.('[data-find]')) { if (e.key === 'Enter') { e.preventDefault(); e.target.parentNode.querySelector('li:not([hidden]) button')?.click(); } if (e.key === 'Escape') e.target.blur(); if (e.key === 'ArrowDown') { e.preventDefault(); e.target.parentNode.querySelector('li:not([hidden]) button')?.focus(); } }
   else if (e.key === 'Escape' && ui.sel) { ui.sel = ''; render(); }
