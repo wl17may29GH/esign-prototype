@@ -128,7 +128,7 @@ V.track = () => {
   return `<h1>追蹤與查閱</h1>` +
     `<input id="q" type="search" style="max-width:32.5rem" data-ui="q" value="${esc(ui.q)}" placeholder="找主旨、編號或申請人" aria-label="搜尋公文">` +
     `<div class="seg" style="margin:10px 0 0">` +
-    `${F.map(([k, n]) => btn('st', n, { v: k }, '', `aria-pressed="${ui.st === k}"`)).join('')}</div>\n` +
+    `${F.map(([k, n]) => btn('st', n, { v: k }, '', `aria-pressed="${ui.st === k}"`)).join('')}</div>\n` +
     `<details id="flt"${ui.flt ? ' open' : ''}><summary>更多條件${n ? `（已用 ${n} 項）` : ''}</summary><div class="flt">` +
     `${s1('by', '申請人', uq(c => c.by).map(u => [u, uname(u)]), '不限')}` +
     `${s1('unit', '申請單位', uq(c => user(c.by)?.unit).map(u => [u, unit(u)?.name || '']), '不限')}` +
@@ -200,7 +200,7 @@ function chooser() {
       `${formList(used.length ? used : all.filter(f => f.cat === E.GENERAL).slice(0, 3))}`;
   }
   return `<h1>你要辦什麼？</h1>` +
-    `<input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="搜尋全部公文，例如 用印、調課" aria-label="搜尋全部公文" class="nf-q">\n` +
+    `<input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="搜尋全部公文，例如 用印、調課" aria-label="搜尋全部公文" class="nf-q">\n` +
     `<div class="nf"><nav aria-label="公文分類">` +
     tabs.map(([k, n, c], i) => btn(
       'nc',
@@ -209,7 +209,7 @@ function chooser() {
       '',
       `id="nc-${i}" aria-pressed="${!q && cur === k}"`
     )).join('') +
-    `</nav>\n<div class="nf-s"><label for="ncs">分類</label><select id="ncs" data-ui="nc">` +
+    `</nav>\n<div class="nf-s"><label for="ncs">分類</label><select id="ncs" data-ui="nc">` +
     `${q ? '<option value="" selected disabled>全部（搜尋中）</option>' : ''}` +
     tabs.map(([k, n, c]) =>
       `<option value="${esc(k)}"${!q && cur === k ? ' selected' : ''}>${esc(n)}${c == null ? '' : `（${c}）`}</option>`).join('') +
@@ -229,7 +229,7 @@ V.new = () => {
         ? `<div class="row" style="margin-bottom:1.125rem">${E.kindOf(def, d) ? btn('ltdemo', '載入範例') : ''}` +
             `<label class="drop fl"><input type="file" accept=".json" id="ltf" data-draft>匯入 eFormalDoc 草稿</label></div>`
         : ''
-    }\n` +
+    }\n` +
     `<div class="doc${lt ? ' lt' : ''}"><div>${sheet(def, d, 'fill-' + f.id, 'submit')}` +
     `<div class="f" style="margin-top:1.25rem"><div class="l">處理速度</div>` +
     `<div class="seg" role="group" aria-label="處理速度">` +

@@ -37,7 +37,7 @@ function paper(c) {
           : `輪到你：${t.name}`)
     : `目前在${holding(c)}，已等 ${ago(wait ? since(wait) : c.at)}`;
   return `<article><h1>${c.urgent ? URG + ' ' : ''}${esc(title(c))}</h1><p class="mute">` +
-    `${esc(uname(c.by))}於 ${when(c.at)} 送出，${esc(by(db.forms, c.form)?.name)}，${esc(c.no || '尚未編號')}</p>\n` +
+    `${esc(uname(c.by))}於 ${when(c.at)} 送出，${esc(by(db.forms, c.form)?.name)}，${esc(c.no || '尚未編號')}</p>\n` +
     `<div class="state${t ? ' me' : ''}${coBack(c, t).length || isRet(c, t) ? ' warn' : ''} row"><b>${esc(state)}</b>` +
     `<span class="push"></span>` +
     `${E.canPull(c, ui.me) ? btn('pull', '撤回修改', {}, '', 'title="拿回來修改後再送出；下一位開啟前都可以撤回"') : ''}` +
@@ -54,7 +54,7 @@ function paper(c) {
         ? `<p class="mute" style="margin-top:-0.75rem">` +
             `${E.canPull(c, ui.me) ? '要撤案，請先按「撤回修改」。' : '要修改或撤案，請目前的簽核人先退回。'}</p>`
         : ''
-    }\n${advBox(c)}` +
+    }\n${advBox(c)}` +
     `${packBox(c)}<div class="doc"><div>` +
     `${
       c.status === 'returned' && t
@@ -64,7 +64,7 @@ function paper(c) {
               `<div class="${f.wide || ['textarea', 'table'].includes(f.type) ? 'wide' : ''}"><dt>${esc(f.label)}</dt><dd>` +
                 `${show(f, c.data[f.id])}</dd></div>`).join('') +
             `</dl>${def.letter ? '</details>' : ''}`
-    }\n${
+    }\n${
       files.length
         ? `<div class="hd"><h2>附件</h2>` +
             `${files.some(x => x.fid) ? btn('dlall', `全部下載（${files.filter(x => x.fid).length} 個）`) : ''}</div>` +
@@ -84,13 +84,13 @@ function paper(c) {
                 `</ul></section>`).join('')
         : ''
     }` +
-    `${rounds(c)}\n${
+    `${rounds(c)}\n${
       says.length
         ? `<h2>大家的意見</h2>` +
             says.map(l => `<p class="say">${esc(l.text)}<small>${esc(lname(l))}，${verb(l)}，${when(l.at)}</small></p>`).join('')
         : ''
     }` +
-    `${t ? decide(c, t, def) : ''}</div>\n<aside><h2>進度</h2>${progress(c)}<details><summary>完整紀錄</summary>` +
+    `${t ? decide(c, t, def) : ''}</div>\n<aside><h2>進度</h2>${progress(c)}<details><summary>完整紀錄</summary>` +
     c.log.map(l =>
       `<p class="mute" style="margin:0 0 6px">` +
         `${when(l.at)} ${esc(l.user

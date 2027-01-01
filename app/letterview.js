@@ -84,15 +84,15 @@ function letterPage(c) {
         ? btn('print', '列印', {}, 'go push')
         : '<small class="push">原型頁面不能直接列印，這裡先看版面</small>'
     }` +
-    `</div>\n<div class="row noprint" style="margin-top:0.625rem"><div class="seg">` +
+    `</div>\n<div class="row noprint" style="margin-top:0.625rem"><div class="seg">` +
     `${modes.map(([k, n]) => btn('ltm', n, { v: k }, '', `aria-pressed="${now === k}"`)).join('')}</div><label class="ck">` +
     `<input type="checkbox" id="ltg" data-lt="grid"${z.grid ? ' checked' : ''}>顯示紅色框線（不會印出）</label></div>` +
-    `${done ? '' : '<p class="mute noprint" style="margin:0.5rem 0 0">核決後才能看正式發文的版面。</p>'}\n${
+    `${done ? '' : '<p class="mute noprint" style="margin:0.5rem 0 0">核決後才能看正式發文的版面。</p>'}\n${
       now === 'C'
         ? `<div class="noprint" style="max-width:26rem;margin-top:0.625rem"><label for="ltt">受文者</label>` +
             `<input id="ltt" data-lt="to" value="${esc(z.to)}"></div>`
         : ''
-    }\n` +
+    }\n` +
     `<div class="row noprint" style="margin:0.625rem 0"><label for="pz">預覽縮放</label>` +
     `<input id="pz" type="range" min="100" max="200" step="5" value="${ui.pz || 100}" style="flex:0 1 12rem"><b id="pzv">` +
     `${ui.pz || 100}%</b></div>${letterBox(c ? 'full' : 'fill', '', c?.id)}`;
@@ -142,19 +142,19 @@ function printable(c) {
     `${esc(c.no || '尚未編號')}，${esc(unit(user(c.by)?.unit)?.name || '')} ${esc(uname(c.by))}，${esc(
       new Date(c.at).toLocaleDateString('zh-TW')
     )}，${esc(CS[c.status] === '等你修正' ? '退回修正中' : CS[c.status])}` +
-    `</p>\n<table class="kv"><tbody>` +
+    `</p>\n<table class="kv"><tbody>` +
     `${f.map(f => `<tr><th>${esc(f.label)}</th><td>${show(f, c.data[f.id])}</td></tr>`).join('')}</tbody>` +
-    `</table>\n${
+    `</table>\n${
       files.length
         ? `<h2>附件</h2>` +
             tbl(['單位', '檔名', '上傳者', '時間'], [...new Set(files.map(x => x.unit))].flatMap(u => files.filter(
               x => x.unit === u
             )).map(x => [unit(x.unit)?.name || '', x.doc ? `${x.doc}：${x.name}` : x.name, uname(x.by), when(x.at)]))
         : ''
-    }\n` +
+    }\n` +
     `<h2>${ui.full && hist ? '完整簽核歷程' : '簽核紀錄'}</h2>` +
     `${hist && !ui.full ? `<p>本公文曾${hist}。這裡只列最後一次流程，完整紀錄保留在系統。</p>` : ''}` +
-    `${tbl(['關卡', '人員', '結果', '意見', '時間'], main.map(l => [l.name || '申請', ...row(l)]))}\n${run.co.map(
+    `${tbl(['關卡', '人員', '結果', '意見', '時間'], main.map(l => [l.name || '申請', ...row(l)]))}\n${run.co.map(
       e =>
         `<h2>第 ${e.n} 次會簽意見</h2><p>${esc(uname(e.by))}發動，${when(e.at)}</p>` +
           tbl(['單位', '人員', '結果', '意見', '時間'], run.log.filter(l => l.ev === e.n && l.unit && l.user).map(

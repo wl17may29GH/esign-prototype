@@ -106,13 +106,13 @@ function confirmOff(o) {
   const n = esc(unit(o.unit)?.name || '該單位');
   const w = o.co ? '回覆' : '核決';
   openDlg(`<h2 id="dlgh">${esc(who)}不是${n}的主管，要由你${w}嗎？</h2><p>` +
-    `${esc(who)}的職級是${esc(lvName(boss.level))}，層級足夠，但這份公文通常由${n}的主管${w}。你的選擇會留在簽核紀錄。</p>\n${
+    `${esc(who)}的職級是${esc(lvName(boss.level))}，層級足夠，但這份公文通常由${n}的主管${w}。你的選擇會留在簽核紀錄。</p>\n${
       o.to.length > 1
         ? `<label for="dlgto">改送給</label><select id="dlgto">${opt(o.to.map(u => [u, uname(u)]), o.to[0])}</select>`
         : o.to.length
         ? ''
         : `<p class="mute">組織中找不到可以改送的主管。</p>`
-    }\n` +
+    }\n` +
     `<div class="row">` +
     `${
       o.to.length

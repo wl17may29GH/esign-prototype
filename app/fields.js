@@ -98,40 +98,40 @@ function control(f, v, k) {
     case 'number': return `<input ${a} inputmode="decimal" value="${esc(v)}">`;
     case 'date': return `<input ${a} type="date" value="${esc(v)}">`;
     case 'select': return segs(f)
-    ? `<div class="seg" role="group" aria-label="${esc(f.label)}">` +
-        (f.options || []).map((o, i) =>
-          `<button type="button" id="${id}-${i}" data-a="seg" data-f="${f.id}" data-k="${k}" data-v="${esc(o)}" aria-pressed="${
-              v === o
-            }">` +
-            `${esc(o)}</button>`).join('') +
-        `</div>`
-    : `<select ${a}>${opt((f.options || []).map(o => [o, o]), v, '請選擇')}</select>`;
+      ? `<div class="seg" role="group" aria-label="${esc(f.label)}">` +
+          (f.options || []).map((o, i) =>
+            `<button type="button" id="${id}-${i}" data-a="seg" data-f="${f.id}" data-k="${k}" data-v="${esc(o)}" aria-pressed="${
+                v === o
+              }">` +
+              `${esc(o)}</button>`).join('') +
+          `</div>`
+      : `<select ${a}>${opt((f.options || []).map(o => [o, o]), v, '請選擇')}</select>`;
     case 'unit': return pick(id, units(), v, { ...t, one: 1 }, '輸入單位名稱');
     case 'units': return pick(id, units(), v, t, '輸入單位名稱');
     case 'users': return pick(id, people(db.users), v, t, '輸入姓名、職稱或單位');
     case 'checks': return `<div class="checks" role="group" aria-label="${esc(f.label)}">` +
-    (f.options || []).map((o, i) =>
-      `<label>` +
-        `<input type="checkbox" id="${id}-${i}" data-f="${f.id}" data-k="${k}" data-many value="${esc(o)}"${
-          (v || []).includes(o) ? ' checked' : ''
-        }>` +
-        `${esc(o)}</label>`).join('') +
-    `</div>`;
+      (f.options || []).map((o, i) =>
+        `<label>` +
+          `<input type="checkbox" id="${id}-${i}" data-f="${f.id}" data-k="${k}" data-many value="${esc(o)}"${
+            (v || []).includes(o) ? ' checked' : ''
+          }>` +
+          `${esc(o)}</label>`).join('') +
+      `</div>`;
     case 'file': return drop(`${a} aria-label="${esc(f.label)}"`, v, { f: f.id, k });
     case 'table': {
-    const rows = v?.length ? v : [[]];
-    return `<div class="scroll"><table class="stack"><tr>${(f.columns || []).map(c => `<th>${esc(c)}</th>`).join('')}<th></th></tr>` +
-      rows.map((r, i) =>
-        `<tr>` +
-          (f.columns || []).map((c, j) =>
-            `<td data-l="${esc(c)}">` +
-              `<input id="${id}-${i}-${j}" aria-label="${esc(c)} 第 ${i + 1} 列" data-f="${f.id}" data-k="${k}" data-r="${i}" data-c="${
-                j
-              }" value="${esc(r[j])}">` +
-              `</td>`).join('') +
-          `<td>${rows.length > 1 ? btn('rowdel', '移除', { f: f.id, k, r: i }, 'link') : ''}</td></tr>`).join('') +
-      `</table></div>${btn('rowadd', '再加一列', { f: f.id, k }, 'link')}`;
-  }
+      const rows = v?.length ? v : [[]];
+      return `<div class="scroll"><table class="stack"><tr>${(f.columns || []).map(c => `<th>${esc(c)}</th>`).join('')}<th></th></tr>` +
+        rows.map((r, i) =>
+          `<tr>` +
+            (f.columns || []).map((c, j) =>
+              `<td data-l="${esc(c)}">` +
+                `<input id="${id}-${i}-${j}" aria-label="${esc(c)} 第 ${i + 1} 列" data-f="${f.id}" data-k="${k}" data-r="${i}" data-c="${
+                  j
+                }" value="${esc(r[j])}">` +
+                `</td>`).join('') +
+            `<td>${rows.length > 1 ? btn('rowdel', '移除', { f: f.id, k, r: i }, 'link') : ''}</td></tr>`).join('') +
+        `</table></div>${btn('rowadd', '再加一列', { f: f.id, k }, 'link')}`;
+    }
     default: return `<input ${a} value="${esc(v)}">`;
   }
 }

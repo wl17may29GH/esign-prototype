@@ -71,10 +71,10 @@ V.publish = () => {
     `${f.off && f.offNote ? `<p class="mute" style="margin:0">${esc(f.offNote)}。進行中的公文照原版本走完。</p>` : ''}</div>` +
     `<div class="row">${E.published(f) ? btn('toggle', f.off ? '恢復使用' : '停用') : btn('deldoc', '刪除', {}, 'red')}` +
     `${btn('publish', st === 'live' ? '已是最新' : '發布', {}, 'go', st === 'live' || errs.length ? 'disabled' : '')}</div>` +
-    `</div>\n<div class="doc"><div><section class="box"><h2>表單和流程</h2><div class="form">` +
+    `</div>\n<div class="doc"><div><section class="box"><h2>表單和流程</h2><div class="form">` +
     `${pk('df', 'formTpl', '表單', db.formTpls.filter(t => !t.group).map(t => [t.id, t.name]), f.formTpl)}` +
     `${pk('dw', 'flowTpl', '流程', db.flowTpls.map(t => [t.id, t.name]), f.flowTpl)}</div>` +
-    `</section>\n${
+    `</section>\n${
       ft && wt
         ? `<section class="box"><h2>流程需要的資料</h2>` +
             `${
@@ -95,7 +95,7 @@ V.publish = () => {
                     `${errs.filter(e => !e.includes('還沒有對應')).map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`
                 : ''
             }` +
-            `</section>\n${coBox(f, wt)}\n<section class="box"><h2>誰填寫、誰能修改</h2><p>` +
+            `</section>\n${coBox(f, wt)}\n<section class="box"><h2>誰填寫、誰能修改</h2><p>` +
             `${set.length ? '' : '全部由申請人填寫。'}</p>` +
             set.map(x =>
               `<p style="margin:0 0 6px"><b>${esc(x.label)}` +
@@ -126,7 +126,7 @@ V.publish = () => {
             }` +
             `</section>`
         : ''
-    }\n` +
+    }\n` +
     `<section class="box"><h2>各單位看到的名稱</h2><div class="form"><div><label for="dn">名稱</label>` +
     `<input id="dn" data-doc="name" value="${esc(f.name)}"></div><div><label for="dc">代碼</label>` +
     `<input id="dc" data-doc="code" value="${esc(f.code)}"></div><div><label for="dcat">分類</label>` +
@@ -136,7 +136,7 @@ V.publish = () => {
     `</div><details class="more"><summary>另訂編號格式</summary>` +
     `<input id="dnum" data-doc="numbering" aria-label="編號格式" value="${esc(f.numbering)}">` +
     `<small>空白就用全校共用的格式。要另訂時，可用 {code} {roc} {yyyy} {mm} {dd} {seq5}，5 是流水號的位數</small></details>` +
-    `</section>\n${
+    `</section>\n${
       f.versions.length
         ? `<details class="more"><summary>發布紀錄</summary>` +
             [...f.versions]
@@ -149,7 +149,7 @@ V.publish = () => {
             `</details>`
         : ''
     }` +
-    `</div>\n<aside><h2>${esc(tester().name)}申請時</h2>` +
+    `</div>\n<aside><h2>${esc(tester().name)}申請時</h2>` +
     `${
       def && !errs.length
         ? `<div id="plan">${route(f.id, prep(def, ui.fill['p' + f.id] ||= {}), def)}</div>` +
@@ -196,13 +196,13 @@ V.biz = () => {
   const table = x =>
     `<div class="scroll"><table><thead><tr><th>表單</th><th>關卡</th><th>業管單位</th></tr></thead><tbody>` +
       `${x.map(rows).join('')}</tbody></table></div>`;
-  return `<h1>業管單位</h1><p>指定各表單由哪個單位負責審核。修改後立即生效，只影響之後送出的公文；進行中的公文照原設定走完。</p>\n` +
+  return `<h1>業管單位</h1><p>指定各表單由哪個單位負責審核。修改後立即生效，只影響之後送出的公文；進行中的公文照原設定走完。</p>\n` +
     `<h2>表單</h2><p>換單位時，關卡名稱會一起改。表單說明和「由誰核決」選項裡的文字不會自動改，需要到「設計表單」調整。</p>` +
-    `${table(need)}\n${
+    `${table(need)}\n${
       none.length
         ? `<p class="mute" style="margin-top:0.875rem">流程沒有業管關卡：${esc(none.map(f => f.name).join('、'))}。需要時，請到「設計流程」加入。</p>`
         : ''
-    }\n` +
+    }\n` +
     `<h2 style="margin-top:2.25rem">通用公文</h2><p>通用公文不是依單位規章設計的表單，預設不顯示業管功能。</p>` +
     gen.map(f => {
       const h = E.bizHidden(db, f);
@@ -219,7 +219,7 @@ V.biz = () => {
       gen.some(f => E.canHide(db, f) && !E.bizHidden(db, f))
         ? table(gen.filter(f => E.canHide(db, f) && !E.bizHidden(db, f)))
         : ''
-    }\n${
+    }\n${
       db.audit?.some(x => x.kind === 'biz')
         ? `<details class="more"><summary>異動紀錄</summary>` +
             db.audit
@@ -270,17 +270,17 @@ V.mail = () => {
   const c = (k, n, off) =>
     `<label class="ck"><input type="checkbox" id="ml-${k}" data-ml="${k}"${o[k] || off ? ' checked' : ''}` +
       `${off ? ' disabled' : ''}>${n}</label>`;
-  return `<h1>郵件通知</h1><p>原型沒有伺服器，不會寄信。這裡用示範內容預覽，先確認標題和內文；正式系統再接上寄信功能。</p>\n` +
+  return `<h1>郵件通知</h1><p>原型沒有伺服器，不會寄信。這裡用示範內容預覽，先確認標題和內文；正式系統再接上寄信功能。</p>\n` +
     `<h2>什麼時候寄</h2><div class="scroll" style="margin-bottom:1.75rem"><table><thead><tr><th>時機</th><th>收件人</th>` +
     `<th>標題用語</th></tr></thead><tbody>` +
     `${Object.values(Mail.EVENTS).map(([s, w, t]) => `<tr><td>${w}</td><td>${t}</td><td>${s}</td></tr>`).join('')}</tbody>` +
-    `</table></div>\n<h2>預覽</h2><div class="seg" role="group" aria-label="通知種類">` +
+    `</table></div>\n<h2>預覽</h2><div class="seg" role="group" aria-label="通知種類">` +
     Object.entries({ turn: '輪到你', back: '退回', staff: '幕僚意見', late: '催辦', done: '已核決' })
       .map(([k, n]) => btn('mlev', n, { v: k }, '', `aria-pressed="${o.ev === k}"`))
       .join('') +
     `</div><div class="checks" style="margin:0.5rem 0 1rem">${c('urgent', '急件')}${c('secret', '機密公文')}` +
-    `${c('says', '有幕僚意見', o.ev === 'staff')}</div>\n<section class="mail" aria-label="郵件預覽"><p>${esc(x.subject)}</p>` +
-    `${Mail.html(m)}</section>\n` +
+    `${c('says', '有幕僚意見', o.ev === 'staff')}</div>\n<section class="mail" aria-label="郵件預覽"><p>${esc(x.subject)}</p>` +
+    `${Mail.html(m)}</section>\n` +
     `<p class="mute" style="margin-top:1rem">標題最多放兩個標籤，優先順序是退回、急件、幕僚意見。機密公文的郵件不放主旨、人名和意見。</p>`;
 };
 
@@ -291,7 +291,7 @@ V.windows = () => {
   const q = ui.q.trim().toLowerCase();
   return `<h1>收件窗口</h1>` +
     `<p>公文送到單位時，先由收件窗口收件，再交給承辦人。修改只影響之後送到的公文；已經在原窗口手上的，仍由原窗口處理。</p>` +
-    `<input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找單位" aria-label="搜尋單位" style="max-width:26.25rem;margin-bottom:1.5rem">\n` +
+    `<input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找單位" aria-label="搜尋單位" style="max-width:26.25rem;margin-bottom:1.5rem">\n` +
     `<div class="scroll"><table><thead><tr><th>單位</th><th>收件窗口</th><th>狀態</th></tr></thead><tbody>` +
     db.units
       .filter(u => !q || u.name.toLowerCase().includes(q))
@@ -324,7 +324,7 @@ V.restore = () => {
     (a, b) => at(b) - at(a)
   );
   return `<h1>公文還原</h1>` +
-    `<p>特殊狀況時，把公文還原到前面任一關，從那一關重新處理。適用已核決的公文，以及下一位已經開啟、當事人無法自行撤回的公文。原本的簽核紀錄會保留，每次還原都記在「後台紀錄」。</p>\n` +
+    `<p>特殊狀況時，把公文還原到前面任一關，從那一關重新處理。適用已核決的公文，以及下一位已經開啟、當事人無法自行撤回的公文。原本的簽核紀錄會保留，每次還原都記在「後台紀錄」。</p>\n` +
     `<div class="seg" style="margin-bottom:0.875rem">` +
     [['', '已核決'], ['run', '簽核中']].map(([k, n]) => btn(
       'rs',
@@ -336,7 +336,7 @@ V.restore = () => {
     `</div>` +
     `<input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找公文編號、種類或申請人" aria-label="搜尋公文" style="max-width:26.25rem;margin-bottom:1rem">` +
     `<p class="mute" role="status">找到 ${l.length} 件${l.length > 50 ? '，只列最近 50 件' : ''}` +
-    `</p>\n${
+    `</p>\n${
       l.length
         ? `<div class="scroll"><table><thead><tr><th>公文</th><th>申請人</th><th>${run ? '目前在' : '核決時間'}</th><th>` +
             `</th></tr></thead><tbody>` +
@@ -388,7 +388,7 @@ V.org = () => {
   const q = ui.q.trim().toLowerCase();
   const a = (u, p) => `id="${p}-${u.id}" data-org="users" data-id="${u.id}" data-p="${p}"`;
   return `<h1>單位與人員</h1>` +
-    `<p>簽核人依單位、職級和主管身分自動找出，組織異動時改這裡，流程不必重做。收件窗口由${esc(roleNames('win'))}在「收件窗口」設定。</p>\n` +
+    `<p>簽核人依單位、職級和主管身分自動找出，組織異動時改這裡，流程不必重做。收件窗口由${esc(roleNames('win'))}在「收件窗口」設定。</p>\n` +
     `<section class="box" style="max-width:40rem"><h2>維護單位</h2><p>單位和所屬下級單位的人員都有權限。</p>` +
     `<div style="display:grid;gap:14px">` +
     Object.entries({
@@ -401,7 +401,7 @@ V.org = () => {
           `${pick('role-' + k, units(), db.roles[k], { t: 'role', role: k }, '輸入單位名稱')}</div>`)
       .join('') +
     `</div></section>` +
-    `<input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找人員或單位" aria-label="搜尋" style="max-width:26.25rem;margin-bottom:1.5rem">\n` +
+    `<input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找人員或單位" aria-label="搜尋" style="max-width:26.25rem;margin-bottom:1.5rem">\n` +
     `<div class="row"><h2>人員</h2>${btn('useradd', '新增人員', {}, 'push')}</div><div class="scroll"><table><tr><th>職稱</th>` +
     `<th>單位</th><th>職級</th><th>主管</th><th>收件窗口</th></tr>` +
     db.users
@@ -414,7 +414,7 @@ V.org = () => {
             `${u.window ? '是' : ''}</td>` +
           `</tr>`)
       .join('') +
-    `</table></div>\n<div class="row" style="margin-top:2.25rem"><h2>代理人</h2>${btn('depadd', '新增代理', {}, 'push')}` +
+    `</table></div>\n<div class="row" style="margin-top:2.25rem"><h2>代理人</h2>${btn('depadd', '新增代理', {}, 'push')}` +
     `</div><p>期間內，代理人會收到被代理人的公文並可代簽，本人仍可自己處理。代理人不能代簽自己送出的公文。</p>` +
     `<div class="scroll"><table><tr><th>被代理人</th><th>代理人</th><th>從</th><th>到</th><th>狀態</th><th></th></tr>` +
     db.deps.map(p => {
@@ -427,7 +427,7 @@ V.org = () => {
         `<td id="ds-${p.id}" style="white-space:nowrap">${depSay(p)}</td><td>${btn('depdel', '移除', { id: p.id }, 'link')}` +
         `</td></tr>`;
     }).join('') +
-    `</table></div>\n<div class="row" style="margin-top:2.25rem"><h2>單位</h2>${btn('unitadd', '新增單位', {}, 'push')}</div>` +
+    `</table></div>\n<div class="row" style="margin-top:2.25rem"><h2>單位</h2>${btn('unitadd', '新增單位', {}, 'push')}</div>` +
     `<div class="scroll"><table><tr><th>名稱</th><th>上級單位</th></tr>` +
     db.units
       .filter(u => !q || u.name.toLowerCase().includes(q))
@@ -458,7 +458,7 @@ V.consent = () => {
   const l = all.filter(x =>
     (!k || (k === 'yes') === x.ok) && (!q || (x.u.name + (unit(x.u.unit)?.name || '')).toLowerCase().includes(q)));
   return `<h1>個資同意書</h1>` +
-    `<p>每個帳號第一次登入時簽署「${esc(Consent.current.title)}」，換裝置不必重簽，改版時才重新簽署。目前是 ${esc(now)} 版。只能查閱，不能修改或刪除。</p>\n` +
+    `<p>每個帳號第一次登入時簽署「${esc(Consent.current.title)}」，換裝置不必重簽，改版時才重新簽署。目前是 ${esc(now)} 版。只能查閱，不能修改或刪除。</p>\n` +
     `<div class="seg" style="margin-bottom:0.875rem">` +
     [
       ['', '全部', all.length],
@@ -466,7 +466,7 @@ V.consent = () => {
       ['no', '尚未簽署', all.filter(x => !x.ok).length]
     ].map(([v, n, c]) => btn('cst', `${n} ${c}`, { v }, '', `aria-pressed="${k === v}"`)).join('') +
     `</div>` +
-    `<input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找人員或單位" aria-label="搜尋人員或單位" style="max-width:26.25rem;margin-bottom:1rem">\n${
+    `<input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找人員或單位" aria-label="搜尋人員或單位" style="max-width:26.25rem;margin-bottom:1rem">\n${
       l.length
         ? `<div class="scroll"><table><thead><tr><th>人員</th><th>簽署時間</th><th>版本</th><th></th></tr></thead><tbody>` +
             l.map(({ u, r, ok }) =>

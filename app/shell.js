@@ -22,7 +22,7 @@ const GATE = {
     return `<section class="gate"><div class="brand"><b>CGU AGE <i class="tag">測試版</i></b><small>長庚大學電子簽核系統</small>` +
       `</div><p>` +
       `${esc(u.name)}，${old ? '同意書已改版，請重新閱讀並簽署。' : '第一次使用前，請先閱讀並簽署同意書。每個帳號只需簽一次。'}` +
-      `</p><div class="sheet"><h1>${esc(Consent.current.title)}</h1>${Consent.html(Consent.current)}</div>\n` +
+      `</p><div class="sheet"><h1>${esc(Consent.current.title)}</h1>${Consent.html(Consent.current)}</div>\n` +
       `<div class="box sg"><label class="ck"><input type="checkbox" id="ck"${ui.ck ? ' checked' : ''}` +
       `${ui.ckerr ? ' aria-invalid="true" aria-describedby="cke"' : ''}><span>我已閱讀、瞭解並同意以上內容</span></label>` +
       `${ui.ckerr ? '<p class="red" id="cke" role="alert">請先勾選同意，才能簽署。</p>' : ''}` +

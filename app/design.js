@@ -103,12 +103,12 @@ function fieldPanel(f, d) {
         : ''
     }` +
     `${f.type === 'table' ? area(f, 'columns', '明細有哪些欄，每行一個', 1) : ''}` +
-    `${f.type === 'note' ? area(f, 'text', '說明內容') : ''}\n${
+    `${f.type === 'note' ? area(f, 'text', '說明內容') : ''}\n${
       inn
         ? inp(f, 'hint', '填寫提示') +
             `<div>${ck(f, 'required', '一定要填')}${ck(f, 'wide', '佔滿整列')}${ck(f, 'more', '少用，收在「更多選項」')}</div>`
         : ''
-    }\n${['select', 'unit', 'text'].includes(f.type) ? deriveBody(f, d.fields.slice(0, i)) : ''}` +
+    }\n${['select', 'unit', 'text'].includes(f.type) ? deriveBody(f, d.fields.slice(0, i)) : ''}` +
     `<div><div class="l">什麼時候顯示</div><div class="cond">${cond(f.showIf, d.fields.slice(0, i), 'showIf')}` +
     `${f.showIf?.field ? `<div class="l">而且（可不設）</div>${cond(f.showIf.and, d.fields.slice(0, i), 'showIf', 'and')}` : ''}` +
     `</div></div>${move(f, d.fields)}`;
@@ -249,14 +249,14 @@ function stagePanel(s, t) {
         ? us()
         : sel(s, 'unit', '單位', units(), '選擇單位'));
   return `<div class="row"><h2>修改關卡</h2>${btn('unsel', '完成', {}, 'push')}</div>${inp(s, 'name', '名稱')}` +
-    `${sel(s, 'type', '做什麼', Object.entries(ST))}\n${
+    `${sel(s, 'type', '做什麼', Object.entries(ST))}\n${
       s.type === 'auto'
         ? sel(s, 'action', '自動處理', Object.entries(AU)) +
             (s.action === 'grant' ? sel(s, 'userField', '分送給哪些人', bt('users'), '不指定') + us() : '')
         : ''
     }` +
     `${s.type === 'person' ? hostPick(s, t) : ''}` +
-    `${['counter', 'unit'].includes(s.type) ? src() : ''}\n${
+    `${['counter', 'unit'].includes(s.type) ? src() : ''}\n${
       ['chain', 'unit'].includes(s.type)
         ? `${sel(s, 'level', '通常簽到哪一級', lv0)}<div><div class="l">例外情況，第一條符合的生效</div>` +
             (s.rules || []).map((r, i) =>
@@ -266,9 +266,9 @@ function stagePanel(s, t) {
                 `${btn('ruledel', '移除', { i }, 'link')}</div>`).join('') +
             `${btn('ruleadd', '新增例外', {}, 'link')}</div>`
         : ''
-    }\n` +
+    }\n` +
     `<div><div class="l">什麼時候需要這一關</div><div class="cond">${cond(s.when, t.slots, 'when')}</div>` +
-    `</div>\n${asks(s) ? sel(s, 'coTo', '會簽單位簽到哪一級（各種公文可另外調整）', coOpts(), null, coOf(s)) : ''}\n${
+    `</div>\n${asks(s) ? sel(s, 'coTo', '會簽單位簽到哪一級（各種公文可另外調整）', coOpts(), null, coOf(s)) : ''}\n${
       human
         ? `<details${ui.adv ? ' open' : ''} id="adv"><summary>更多設定</summary><div style="display:grid;gap:14px">` +
             `${
@@ -365,7 +365,7 @@ function sceneTab(t) {
         : `<div class="row" style="margin:20px 0"><div class="seg">` +
             `${os.map((n, j) => btn('scene', esc(n), { i: j }, '', `aria-pressed="${i === j}"`)).join('')}</div>` +
             `${btn('sceneadd', '新增情境', {}, 'link')}</div>`
-    }\n${
+    }\n${
       o == null
         ? ''
         : `${
@@ -377,7 +377,7 @@ function sceneTab(t) {
                             `${btn('scenedel', '刪除這個情境', {}, 'link red')}</div>`
                         : ''
                     }` +
-                    `</section>\n<section class="box"><h2>這個情境用到的欄位</h2>` +
+                    `</section>\n<section class="box"><h2>這個情境用到的欄位</h2>` +
                     `<p>取消勾選，選「${esc(o)}」時就不會出現。</p><div class="checks two">` +
                     fs.map(f =>
                       `<label>` +
@@ -385,7 +385,7 @@ function sceneTab(t) {
                         `<span>${esc(f.label)}${f.showIf?.field ? ' <small>另有顯示條件</small>' : ''}</span></label>`).join('') +
                     `</div></section>`
                 : ''
-            }\n` +
+            }\n` +
             `<section class="box"><h2>預設內容</h2>` +
             `<p>申請人可以修改，改過的內容不會被取代。用 {欄位名稱} 帶入填寫的內容，例如 {${esc(fs.find(
               f => ['text', 'number'].includes(f.type) && !has.includes(f)
@@ -396,7 +396,7 @@ function sceneTab(t) {
               `<div style="margin-bottom:1rem"><div class="row"><label for="sp-${f.id}">${esc(f.label)}</label>` +
                 `${btn('spdel', '移除預設', { id: f.id }, 'link push')}</div>${ctl(f)}</div>`).join('') +
             `<label for="spa">為其他欄位加上預設內容</label><select id="spa" data-spa>` +
-            `${opt(can.filter(f => !has.includes(f)).map(f => [f.id, f.label]), '', '選擇欄位')}</select></section>\n` +
+            `${opt(can.filter(f => !has.includes(f)).map(f => [f.id, f.label]), '', '選擇欄位')}</select></section>\n` +
             `<section class="box"><h2>應附文件</h2><p>每行一份，名稱後加 * 表示一定要附。</p>` +
             `<textarea id="sfl" data-sfl aria-label="應附文件">${esc((s.files || []).join('\n'))}</textarea>` +
             `${E.docField({ fields: t.fields }) ? '' : '<p class="red">表單還沒有「附件」欄位，請先加入。</p>'}</section>`
@@ -483,7 +483,7 @@ V.forms = () => {
             `</div>`).join('')
           || '<p class="mute">從右側加入第一個欄位。</p>'
       }` +
-      `</div></div>\n<aside class="panel">` +
+      `</div></div>\n<aside class="panel">` +
       `${
         f
           ? fieldPanel(f, dOf(t))
@@ -542,7 +542,7 @@ V.flows = () => {
         `<button type="button" class="node${s.type === 'auto' ? ' auto' : ''}` +
           `${ui.sel === s.id ? ' on' : ''}" draggable="true" data-drag="${s.id}" data-a="sel" data-id="${s.id}"><b>` +
           `${esc(s.name)}</b><small>${esc(say(s, t))}</small></button>${plus(i + 1)}`).join('') +
-      `<div class="node auto"><b>結案</b><small>所有簽核人員都可以查閱最終結果</small></div></div>\n<aside class="panel">` +
+      `<div class="node auto"><b>結案</b><small>所有簽核人員都可以查閱最終結果</small></div></div>\n<aside class="panel">` +
       `${
         s
           ? stagePanel(s, t)
