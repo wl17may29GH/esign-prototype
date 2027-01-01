@@ -14,6 +14,7 @@ python -m http.server 8765 --bind 127.0.0.1
 
 - 原型：http://localhost:8765/
 - 引擎測試：http://localhost:8765/tests/（在瀏覽器執行，不需要 Node）
+- 畫面測試：http://localhost:8765/tests/ui.html（實際點選與輸入，使用獨立資料，不影響平常的內容）
 
 ## 檔案
 
@@ -29,7 +30,7 @@ python -m http.server 8765 --bind 127.0.0.1
 | `files.js` | 附件存進瀏覽器、打包 ZIP、下載 |
 | `letter.js`、`letter.css` | 公函編輯與預覽，規則沿用 eFormalDoc |
 | `style.css` | 共用樣式 |
-| `tests/` | 引擎測試 |
+| `tests/` | 引擎測試與畫面測試 |
 
 表單欄位與流程關卡都是資料，新增或修改公文不必改引擎。
 

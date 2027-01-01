@@ -105,3 +105,5 @@ table.stack td input:not([type=checkbox]){min-width:5rem}
 #side .acc{display:flex;gap:0.5rem;align-items:center;justify-content:space-between;color:var(--ink)}#side .acc b,#side .acc small{display:block;line-height:1.4}#side .acc button{flex:none;min-height:2.5rem;padding:0.25rem 0.75rem}
 :root[data-w~=xs]{.cst .lv1{padding-left:0}.cst .lv2{padding-left:0.75rem}.cst .lv3{padding-left:1.5rem}}
 :root[data-w~=s]{#side .who{display:contents}#side .who select{flex:1 1 7.5rem;width:auto}#side .acc{order:1;flex:1 1 12rem}#side .who .link{order:1;font-size:0.875rem}}
+/* 存檔或升級失敗的提醒 */
+#warn:empty{display:none}#warn{grid-column:1/-1;position:sticky;top:0;z-index:15;display:flex;flex-wrap:wrap;gap:0.5rem 1rem;align-items:center;padding:0.625rem 1rem;background:light-dark(#fde9e7,#43201d);border-bottom:2px solid var(--red)}#warn p{margin:0;flex:1 1 18rem;max-width:none}body:has(#warn:not(:empty)){grid-template-rows:auto 1fr}@media print{#warn{display:none!important}}

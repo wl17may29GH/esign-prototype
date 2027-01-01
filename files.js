@@ -1,7 +1,7 @@
 /* 附件內容：存在這個瀏覽器的 IndexedDB，案件資料只記檔名與代號（fid）。沒有伺服器，所以別人的瀏覽器拿不到。 */
 (function (root) {
   'use strict';
-  const DB = 'esign-files', STORE = 'blobs';
+  const DB = 'esign-files' + (new URLSearchParams(location.search).has('uitest') ? '-test' : ''), STORE = 'blobs';
   let opening;
   const open = () => opening ||= new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => { opening = null; no(r.error); }; });
   const run = async (mode, fn) => { const d = await open(); return new Promise((ok, no) => { const t = d.transaction(STORE, mode), r = fn(t.objectStore(STORE)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };

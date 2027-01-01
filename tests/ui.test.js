@@ -1,0 +1,79 @@
+/* 畫面測試：在 iframe 開啟原型並實際點選、輸入。網址帶 ?uitest，使用獨立的資料，不影響平常使用的內容。 */
+(async function () {
+  const KEY = 'esign-proto-1-test', results = [];
+  for (const k of [KEY, 'esign-pt-test', 'esign-nav-test', 'esign-theme-test']) localStorage.removeItem(k);
+  const frame = document.createElement('iframe'); document.body.append(frame);
+  const assert = (v, m) => { if (!v) throw new Error(m); };
+  const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
+  let n = 0, base, errors = [];
+  const win = () => frame.contentWindow, doc = () => win().document;
+  const $ = s => doc().querySelector(s), $$ = s => [...doc().querySelectorAll(s)];
+  const state = () => JSON.parse(localStorage.getItem(KEY)), db = () => state().db, by = (l, id) => l.find(x => x.id === id);
+  async function load(s, hash = 'todo') {
+    if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY);
+    await new Promise(r => { frame.onload = r; frame.src = `../index.html?uitest&n=${++n}#${hash}`; });
+    win().addEventListener('error', e => errors.push(e.message)); win().addEventListener('unhandledrejection', e => errors.push(String(e.reason))); await wait();
+  }
+  async function click(s) { const e = typeof s === 'string' ? $(s) : s; if (!e) throw new Error(`找不到 ${s}`); e.click(); await wait(); }
+  /* 每次重畫後都重新找輸入框，逐字輸入，和真人打字一樣 */
+  async function type(s, text) { for (const ch of text) { const e = $(s); if (!e) throw new Error(`找不到 ${s}`); e.focus(); e.setRangeText(ch, e.selectionStart, e.selectionEnd, 'end'); e.dispatchEvent(new (win().Event)('input', { bubbles: true })); await wait(5); } }
+  async function choose(s, v) { const e = $(s); if (!e) throw new Error(`找不到 ${s}`); e.value = v; e.dispatchEvent(new (win().Event)('input', { bubbles: true })); e.dispatchEvent(new (win().Event)('change', { bubbles: true })); await wait(); }
+  const set = async (e, v) => { e.value = v; e.dispatchEvent(new (win().Event)('input', { bubbles: true })); await wait(5); };
+  const go = async h => { win().location.hash = h; await wait(60); };
+  const h1 = () => $('h1')?.textContent || '', main = () => $('#main').textContent, as = id => choose('#who', id);
+  /* 已登入、全部帳號都簽過同意書 */
+  const ready = (me = 'u1', edit) => { const s = structuredClone(base); Object.assign(s.ui, { me, on: 1 }); s.db.consentDocs = { '2025-04-08': { ver: '2025-04-08', title: '同意書', lines: [[0, '', '測試']] } }; s.db.consents = s.db.users.map(u => ({ user: u.id, name: u.name, unit: '', ver: '2025-04-08', at: 1 })); edit?.(s); return s; };
+  /* 依畫面標出的錯誤補滿必填欄位，直到送得出去；回傳新公文 */
+  async function submit(form, title) {
+    const had = new Set(db().cases.map(c => c.id)); await go('new'); await pickForm(form);
+    for (let i = 0; i < 12 && $('[data-a=submit]'); i++) { await click('[data-a=submit]'); for (const f of $$('.f.bad')) { const e = f.querySelector('textarea,input:not([type=checkbox]):not([type=file])'); if (e) await set(e, e.type === 'number' ? '1' : e.type === 'date' ? '2027-01-15' : title); else f.querySelector('.seg button,.checks input')?.click(); await wait(5); } }
+    await wait(60); const c = db().cases.find(x => !had.has(x.id)); assert(c, `沒有送出：${$('.err')?.textContent || $$('.f.bad').map(f => f.dataset.box)}`); return c.id;
+  }
+  const pickForm = async id => { const s = `[data-a=fill][data-id=${id}]`; if (!$(s)) await click('[data-a=nc][data-v=一般公文]'); await click(s); };
+  const kase = id => by(db().cases, id), open = id => kase(id).tasks.find(t => t.status === 'open');
+  const view = async id => { await go('todo'); await click(`[data-a=open][data-id="${id}"]`); };
+  const ok = id => $(`[data-a=do][data-t=${id}]`);
+  async function test(name, fn) { errors = []; try { await fn(); assert(!errors.length, `頁面錯誤：${errors[0]}`); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, error: e.message }); } document.getElementById('sum').textContent = `執行中…${results.length}`; }
+
+  await load(null); base = state();
+
+  await test('登入：未登入只看得到登入頁', async () => { await load(base, 'org'); assert(h1() === '登入' && !$('#side a') && !$('#tabs a'), '看得到其他內容'); });
+  await test('同意書：首次登入要簽，沒勾選不能簽，簽完才進入', async () => {
+    await load(base); await choose('#lu', 'u2'); await click('[data-a=login]'); assert(h1() === '個人資料提供同意書' && !$('#side a'), '沒有要求簽署');
+    await click('[data-a=agree]'); assert($('#cke') && !db().consents, '沒勾選也能簽'); await click('#ck'); await click('[data-a=agree]');
+    assert(h1().startsWith('輪到我') && db().consents.length === 1 && db().consents[0].user === 'u2' && db().consentDocs['2025-04-08'].lines.length > 20, '紀錄不完整');
+    await click('[data-a=logout]'); assert(h1() === '登入', '沒有登出'); await click('[data-a=login]'); assert(h1().startsWith('輪到我'), '重複要求簽署'); });
+  await test('同意書：不同意就登出，沒有留下紀錄', async () => { await load(base); await click('[data-a=login]'); await click('[data-a=logout]'); assert(h1() === '登入' && !db().consents, '仍可使用'); });
+  await test('同意書：只有系統維護單位看得到全部紀錄', async () => { await load(ready('u1'), 'consent'); assert(h1() !== '個資同意書', '一般人員可以進入'); await as('u21'); await go('consent'); assert(h1() === '個資同意書' && $$('#main tbody tr').length === db().users.length, '清單不完整'); await click('[data-a=cview][data-u=u2]'); assert($('#dlg').open && $('#dlg').textContent.includes(by(db().users, 'u2').name), '沒有開啟'); await click('[data-a=nodlg]'); assert(!$('#dlg').open && !$('#dlg').innerHTML, '沒有關閉'); });
+  await test('搜尋：逐字輸入不會顛倒，游標留在原處', async () => { await load(ready(), 'new'); await type('input[type=search]', '調課'); const e = $('input[type=search]'); assert(e.value === '調課' && doc().activeElement === e, `變成「${e.value}」`); assert(main().includes('調課申請單'), '找不到結果'); });
+  await test('搜尋：選字途中不重畫，選定後才更新', async () => { await load(ready(), 'new'); const e = $('input[type=search]'), I = win().InputEvent; e.focus(); e.value = 'ㄉ'; e.dispatchEvent(new I('input', { bubbles: true, isComposing: true })); await wait(); assert($('input[type=search]') === e, '選字途中重畫了'); e.value = '調課'; e.dispatchEvent(new (win().CompositionEvent)('compositionend', { bubbles: true })); await wait(); assert(main().includes('調課申請單'), '沒有更新'); });
+  await test('開新公文：草稿自動保存，換人看不到，本人還在', async () => { await load(ready(), 'new'); await pickForm('fsign'); await set($('#fill-fsign-a1'), '草稿甲'); await as('u2'); assert(!state().ui.fill.fsign, '換人還看得到'); await as('u1'); assert(state().ui.fill.fsign.a1 === '草稿甲', '草稿不見'); });
+  await test('開新公文：必填沒填不能送出', async () => { await load(ready(), 'new'); const k = db().cases.length; await pickForm('fsign'); await set($('#fill-fsign-a1'), ''); await click('[data-a=submit]'); assert($$('.f.bad').length && db().cases.length === k, '可以送出'); });
+  await test('送出：出現在追蹤，可撤回，不顯示「復原」', async () => { await load(ready()); const id = await submit('fsign', '測試甲'); assert(h1() && win().location.hash === '#track', '沒有到追蹤'); assert($('#toast').textContent.includes('撤回修改') && !$('[data-a=takeback]'), '提示不對'); assert(!state().ui.fill.fsign, '草稿沒有清掉'); await click('[data-a=pull]'); assert(open(id).user === 'u1', '沒有撤回'); });
+  await test('簽核：核准後可復原，復原後回到待辦', async () => { await load(ready()); const id = await submit('fsign', '測試乙'); assert(open(id).user === 'u2', '第一關不對'); await as('u2'); await view(id); await click(ok('approve')); assert(open(id).user !== 'u2' && $('[data-a=takeback]'), '沒有核准或不能復原'); await click('[data-a=takeback]'); await wait(60); assert(open(id).user === 'u2', '沒有復原'); });
+  await test('簽核：核准後開始輸入，就不能再復原', async () => { await load(ready()); const id = await submit('fsign', '測試丙'); await as('u2'); await view(id); await click(ok('approve')); await go('track'); await type('input[type=search]', '甲'); assert(!$('[data-a=takeback]'), '還能復原'); });
+  await test('退回與撤案：取消不影響，確定後移出待辦且不能復原', async () => {
+    await load(ready()); const id = await submit('fsign', '測試丁'); await as('u2'); await view(id); await click('[data-a=mode][data-m=back]'); await set($('#cm'), '請修正'); await click(ok('back')); assert(kase(id).status === 'returned', '沒有退回');
+    await as('u1'); await view(id); await click('[data-a=wdask]'); assert($('#dlg').open, '沒有確認'); await click('[data-a=nodlg]'); assert(kase(id).status === 'returned' && !$('#dlg').open, '取消仍撤案');
+    await click('[data-a=wdask]'); await set($('#wdr'), '不辦了'); await click('[data-a=withdraw]'); await wait(60); const c = kase(id); assert(c.status === 'withdrawn' && JSON.stringify(c.log).includes('不辦了'), '沒有撤案'); assert(!$('[data-a=takeback]') && $('#toast').textContent.includes('已撤案'), '提示不對'); assert(!$('#dlg').innerHTML, '對話框沒有清空'); });
+  await test('常用語：儲存後保留', async () => { await load(ready()); const id = await submit('fsign', '測試戊'); await as('u2'); await view(id); await click('[data-a=phed]'); await set($('#phl'), '敬請核示\n\n如擬'); await click('[data-a=phsave]'); assert(db().phr.u2.join() === '敬請核示,如擬' && !$('#dlg').open, '沒有儲存'); });
+  await test('業管單位：確認後才更換並留下紀錄', async () => { await load(ready('u21'), 'biz'); const s = $('#main select[data-bizf]'), k = (db().audit || []).length; assert(s, '沒有選單'); const v = [...s.options].map(o => o.value).find(x => x && x !== s.value); await set(s, v); assert($('#dlg').open && (db().audit || []).length === k, '沒有先確認'); await click('[data-a=bizok]'); assert(db().audit.length === k + 1 && !$('#dlg').open, '沒有更新'); });
+  await test('公文還原：沒選關卡或原因不能還原', async () => { await load(ready('u21'), 'restore'); if (!$('[data-a=rsask]')) await click('[data-a=rs][data-v=run]'); const b = $('[data-a=rsask]'); assert(b, '沒有可還原的公文'); const k = (db().audit || []).length; await click(b); await click('[data-a=rsok]'); assert($('#rserr').textContent && $('#dlg').open, '沒有提示'); const o = [...$('#rspt').options].at(-1).value; $('#rspt').value = o; $('#rswhy').value = '測試還原'; await click('[data-a=rsok]'); assert(db().audit.length === k + 1 && !$('#dlg').open, '沒有還原'); });
+  await test('設計表單：改欄位名稱會存檔，可以復原', async () => { await load(ready('u13'), 'forms'); await click('#main [data-a=tpl]'); const hit = $('.blk .hit'); assert(hit, '沒有欄位'); await click(hit); const e = $('.panel [data-p=label]'), was = e.value, all = () => JSON.stringify(db().formTpls); await type('.panel [data-p=label]', '新'); assert($('.panel [data-p=label]').value !== was && all().includes($('.panel [data-p=label]').value), '沒有存檔'); await click('[data-a=undo]'); assert(!all().includes('新' + was) && !all().includes(was + '新'), '沒有復原'); });
+  await test('單位與人員：上級單位不能形成循環', async () => { await load(ready('u21'), 'org'); const a = db().units.find(u => u.parent), p = by(db().units, a.parent); await choose(`#p-${p.id}`, a.id); assert($('.err') && by(db().units, p.id).parent === p.parent, '可以循環'); });
+  await test('選單：每一頁都能開啟', async () => { await load(ready('u21')); for (const u of ['u21', 'u13', 'u7']) { await as(u); for (const a of $$('#side a').map(x => x.hash.slice(1))) { await go(a); assert(h1() && !$('.err'), `${a} 打不開`); } } });
+  await test('還原示範資料：回到登入頁', async () => { await load(ready()); await click('[data-a=ask]'); await click('[data-a=reset]'); assert(h1() === '登入' && !db().consents, '沒有還原'); });
+  await test('存檔失敗：持續提醒，不顯示成功訊息，恢復後可再存', async () => {
+    await load(ready()); const P = win().Storage.prototype, real = P.setItem; P.setItem = () => { throw new Error('空間不足'); }; await go('new'); await pickForm('fsign'); await set($('#fill-fsign-a1'), '沒存到');
+    assert($('#warn').textContent.includes('沒有存進瀏覽器') && !state().ui.fill.fsign, '沒有提醒'); await go('todo'); assert($('#warn').textContent && !$('#toast').textContent, '提醒消失了'); await click('[data-a=resave]'); assert($('#warn').textContent, '還沒存成功就收掉提醒');
+    P.setItem = real; await click('[data-a=resave]'); assert(!$('#warn').textContent && state().ui.fill.fsign.a1 === '沒存到', '恢復後沒有存檔'); });
+  await test('資料升級：失敗時保留原資料並提醒，下次再試', async () => {
+    const s = ready('u1', x => { delete x.db.demo2; x.keep = by(x.db.users, 'u9'); x.db.users = x.db.users.filter(u => u.id !== 'u9'); }), f = s.keep, k = s.db.cases.length; delete s.keep;
+    await load(s); assert(!db().demo2 && db().cases.length === k, '失敗仍標記完成'); assert($('#warn').textContent.includes('沒有更新完成'), '沒有提醒'); await click('[data-a=upok]'); assert(!$('#warn').textContent, '不能收起');
+    const s2 = state(); s2.db.users.push(f); await load(s2); assert(db().demo2 && db().cases.length === k + 1 && !$('#warn').textContent, '沒有重試'); await load(state()); assert(db().cases.length === k + 1, '重複加入'); });
+  await test('資料升級：完成後再開啟，內容不變', async () => { await load(ready()); const a = JSON.stringify(db()); assert(Array.from({ length: 15 }, (_, i) => db()[`demo${i + 1}`]).every(Boolean), '有步驟沒完成'); await load(state()); assert(JSON.stringify(db()) === a, '資料改變了'); });
+  localStorage.removeItem(KEY); frame.remove(); indexedDB.deleteDatabase('esign-files-test');
+  const bad = results.filter(r => !r.ok); window.testResults = { total: results.length, failed: bad };
+  document.getElementById('sum').textContent = `共 ${results.length} 項，通過 ${results.length - bad.length} 項，失敗 ${bad.length} 項`;
+  for (const r of results) { const li = document.createElement('li'); li.textContent = (r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : '：' + r.error); if (!r.ok) li.className = 'bad'; document.getElementById('out').append(li); }
+})();
