@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="Microsoft JhengHei, Noto Sans TC, PingFang TC, sans-serif"><title>正式系統目標架構</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#101418"/></marker></defs><rect width="900" height="600" fill="#fff"/>
+<rect x="250" y="15" width="400" height="58" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5"/>
+<text x="450.0" y="39.5" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">使用者瀏覽器</text>
+<text x="450.0" y="59.5" font-size="12.5" text-anchor="middle" fill="#101418">電腦、手機</text>
+<rect x="250" y="110" width="400" height="50" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5"/>
+<text x="450.0" y="140.0" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">入口：加密連線、流量分配</text>
+<polyline points="450,73 450,110" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="450,160 450,200" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="190" y="200" width="520" height="210" rx="12" fill="#f4f4f3" stroke="#8a9097"/>
+<text x="204" y="223" font-size="13.5" text-anchor="start" fill="#101418" font-weight="700">應用服務（至少兩個執行個體）</text>
+<rect x="210" y="240" width="150" height="66" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5"/>
+<text x="285.0" y="278.0" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">登入與權限</text>
+<rect x="375" y="240" width="150" height="66" rx="8" fill="#f39800" stroke="#101418" stroke-width="1.5"/>
+<text x="450.0" y="278.0" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">簽核引擎</text>
+<rect x="540" y="240" width="150" height="66" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5"/>
+<text x="615.0" y="278.0" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">表單與流程管理</text>
+<rect x="210" y="325" width="150" height="66" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5"/>
+<text x="285.0" y="363.0" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">查詢與列印</text>
+<rect x="375" y="325" width="150" height="66" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5"/>
+<text x="450.0" y="363.0" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">附件與預審包</text>
+<rect x="540" y="325" width="150" height="66" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5"/>
+<text x="615.0" y="363.0" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">維護與後台紀錄</text>
+<rect x="20" y="240" width="130" height="66" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="85.0" y="268.5" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">校內單一登入</text>
+<text x="85.0" y="288.5" font-size="12.5" text-anchor="middle" fill="#101418">OAuth 2.0</text>
+<polyline points="210,273 150,273" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<rect x="190" y="450" width="520" height="130" rx="12" fill="#f4f4f3" stroke="#8a9097"/>
+<text x="204" y="473" font-size="13.5" text-anchor="start" fill="#101418" font-weight="700">資料層</text>
+<rect x="210" y="490" width="230" height="70" rx="8" fill="#fdebcf" stroke="#101418" stroke-width="1.5"/>
+<text x="325.0" y="520.5" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">關聯式資料庫</text>
+<text x="325.0" y="540.5" font-size="12.5" text-anchor="middle" fill="#101418">公文、設定、紀錄</text>
+<rect x="460" y="490" width="230" height="70" rx="8" fill="#fdebcf" stroke="#101418" stroke-width="1.5"/>
+<text x="575.0" y="520.5" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">附件儲存區</text>
+<text x="575.0" y="540.5" font-size="12.5" text-anchor="middle" fill="#101418">加密、不公開網址</text>
+<polyline points="325,410 325,490" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<polyline points="575,410 575,490" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<rect x="750" y="325" width="130" height="84" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5"/>
+<text x="815.0" y="353.0" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">背景工作</text>
+<text x="815.0" y="373.0" font-size="12.5" text-anchor="middle" fill="#101418">通知、催辦</text>
+<text x="815.0" y="391.0" font-size="12.5" text-anchor="middle" fill="#101418">同步、重試</text>
+<polyline points="750,385 728,385 728,525 710,525" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<rect x="750" y="225" width="130" height="60" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="815.0" y="260.0" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">郵件系統</text>
+<polyline points="815,325 815,285" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="750" y="490" width="130" height="70" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="815.0" y="520.5" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">校內資料庫</text>
+<text x="815.0" y="540.5" font-size="12.5" text-anchor="middle" fill="#101418">部門、人員</text>
+<polyline points="815,490 815,409" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="20" y="345" width="130" height="70" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="85.0" y="375.5" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">秘書室自行</text>
+<text x="85.0" y="395.5" font-size="12.5" text-anchor="middle" fill="#101418">使用 AI 預審</text>
+<polyline points="375,372 366,372 366,398 170,398 170,380 150,380" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="20" y="590" font-size="12.5" text-anchor="start" fill="#101418">虛線框：系統外部</text></svg>

@@ -30,4 +30,6 @@ python -m http.server 8765 --bind 127.0.0.1
 
 表單欄位與流程關卡都是資料，新增或修改公文不必改引擎。
 
+整體架構與正式系統規劃見 [系統架構設計規劃書](docs/architecture/系統架構設計規劃書.md)（[PDF](docs/architecture/系統架構設計規劃書.pdf)）。
+
 進度與待決事項見 [PROGRESS.md](PROGRESS.md)。

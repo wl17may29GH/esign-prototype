@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360" width="900" height="360" font-family="Microsoft JhengHei, Noto Sans TC, PingFang TC, sans-serif"><title>公文狀態</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#101418"/></marker></defs><rect width="900" height="360" fill="#fff"/>
+<rect x="20" y="140" width="120" height="64" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5"/>
+<text x="80.0" y="167.5" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">草稿</text>
+<text x="80.0" y="187.5" font-size="12.5" text-anchor="middle" fill="#101418">尚未送出</text>
+<rect x="270" y="140" width="150" height="64" rx="8" fill="#f39800" stroke="#101418" stroke-width="1.5"/>
+<text x="345.0" y="177.0" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">簽核中</text>
+<rect x="700" y="140" width="150" height="64" rx="8" fill="#fdebcf" stroke="#101418" stroke-width="1.5"/>
+<text x="775.0" y="177.0" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">已核准</text>
+<rect x="270" y="280" width="150" height="60" rx="8" fill="#fff" stroke="#101418" stroke-width="1.5"/>
+<text x="345.0" y="315.0" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">等申請人修正</text>
+<rect x="560" y="280" width="150" height="60" rx="8" fill="#f4f4f3" stroke="#101418" stroke-width="1.5"/>
+<text x="635.0" y="315.0" font-size="15" text-anchor="middle" fill="#101418" font-weight="700">已撤案</text>
+<polyline points="140,172 270,172" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="205" y="162" font-size="12.5" text-anchor="middle" fill="#101418">送出、取號</text>
+<polyline points="420,172 700,172" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="560" y="162" font-size="12.5" text-anchor="middle" fill="#101418">最後一關同意</text>
+<polyline points="310,204 310,280" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="302" y="247" font-size="12.5" text-anchor="end" fill="#101418">退回或撤回</text>
+<polyline points="380,280 380,204" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="388" y="247" font-size="12.5" text-anchor="start" fill="#101418">重新送出</text>
+<polyline points="420,190 600,190 600,280" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="608" y="240" font-size="12.5" text-anchor="start" fill="#101418">申請人撤案</text>
+<polyline points="420,310 560,310" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="490" y="302" font-size="12.5" text-anchor="middle" fill="#101418">申請人撤案</text>
+<polyline points="775,140 775,70 345,70 345,140" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="560" y="60" font-size="12.5" text-anchor="middle" fill="#101418">資訊中心還原到前面任一關</text>
+<polyline points="300,140 300,105 250,105 250,155 270,155" fill="none" stroke="#101418" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="242" y="98" font-size="12.5" text-anchor="end" fill="#101418">同意後到下一關，或還原</text></svg>
