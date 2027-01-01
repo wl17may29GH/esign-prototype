@@ -4,7 +4,7 @@
   const test = (name, fn) => { try { fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, error: e.message }); } };
   const assert = (v, m) => { if (!v) throw new Error(m); };
   /* 與 app.js 第一次開啟時相同的示範資料 */
-  const demo = () => [demoCo, demoBuy, demoItem, demoSplit, demoLevel, demoLetter, demoOwn, demoGen].reduce((d, f) => f(d), makeSeed());
+  const demo = () => [demoCo, demoBuy, demoItem, demoSplit, demoLevel, demoLetter, demoOwn, demoGen, demoSecret].reduce((d, f) => f(d), makeSeed());
 
   /* 依欄位型別補滿必填欄位，直到引擎不再回報缺漏 */
   function fill(db, def, scene) {
@@ -70,6 +70,21 @@
       const def = E.published(by(db.forms, 'f48')); let r = E.submit(db, 'f48', 'u1', { ...fill(db, def, Object.keys(def.scenes.items)[0]), a5: ['acc'] });
       for (const u of ['u2', 'u3']) { const t = open(r); assert(t.user === u, `應輪到 ${u}，實際是 ${t.user}`); r = E.act(r.db, r.id, t.id, u, { type: 'approve' }); }
       const t = open(r), can = E.allowed(r.db, by(r.db.cases, r.id), t); assert(t.user === 'u8', `應輪到主計室窗口，實際是 ${t.user}`); assert(!can.back && !can.counter, '權限過大');
+    });
+    for (const f of db.forms) {
+      const def = E.published(f), id = def.fields.find(E.isSecret)?.id;
+      for (const s of def.scenes?.field ? Object.keys(def.scenes.items) : ['']) test(`${f.name}${s ? '（' + s + '）' : ''}：預設機密，可改為非機密`, () => {
+        assert(id, '沒有機密程度欄位');
+        const data = fill(db, def, s); assert(data[id] === '機密', `預設是 ${data[id]}`);
+        data[id] = '非機密'; data._p[id].mine = true; E.preset(db, def, data); assert(data[id] === '非機密', '改過的值被蓋掉');
+        const r = E.submit(db, f.id, 'u1', data); assert(by(r.db.cases, r.id).data[id] === '非機密', '送出後不是非機密');
+        delete data[id]; const r2 = E.submit(db, f.id, 'u1', data); assert(by(r2.db.cases, r2.id).data[id] === '機密', '空白送出時沒有套用機密');
+      });
+    }
+    test('複製公文只限原填單人，附件與機密程度不帶入', () => {
+      const r = start(), c = by(r.db.cases, r.id); c.data.k3 = '非機密'; c.data.a9 = ['x.pdf'];
+      for (const u of r.db.users) if (u.id !== 'u1') { let e; try { E.copy(r.db, r.id, u.id); } catch (x) { e = x; } assert(e, `${u.name} 竟然可以複製`); }
+      const d = E.copy(r.db, r.id, 'u1'); assert(d.a1 === c.data.a1, '主旨沒有帶入'); assert(!('k3' in d) && !('a9' in d), '不該帶入機密程度或附件');
     });
     test('申請人可以撤回', () => { const r = start(), x = E.withdraw(r.db, r.id, 'u1'); assert(by(x.db.cases, x.id).status === 'withdrawn', '沒有撤回'); });
   }

@@ -80,11 +80,15 @@
     return out;
   }
   const eq = (a, b) => JSON.stringify(isEmpty(a) ? '' : a) === JSON.stringify(isEmpty(b) ? '' : b);
-  const sample = (db, def, data, id) => compose(db, def, data, sceneOf(def, data)?.preset?.[id]);
+  /* 公文一律預設機密，填單人可以改成非機密。用選項認欄位，自行設計的表單也適用；公函的法定「密等」不在此列 */
+  const SECRET = '機密', OPEN = '非機密';
+  const isSecret = f => f.type === 'select' && [SECRET, OPEN].every(x => (f.options || []).includes(x));
+  const secretIds = (def, data) => { const { shown } = visible(def, data); return def.fields.filter(f => isSecret(f) && shown.has(f.id) && editable(f, 'submit')).map(f => f.id); };
+  const sample = (db, def, data, id) => compose(db, def, data, sceneOf(def, data)?.preset?.[id] ?? (isSecret(by(def.fields, id)) ? SECRET : undefined));
   /* 只更新申請人沒有動過的內容；動過的保留，由申請人決定要不要改用範例 */
   function preset(db, def, data) {
-    const ids = presetIds(def); if (!ids.length) return data;
-    const at = data[def.scenes.field] || '', memo = (data._p ||= {});
+    const ids = [...new Set([...presetIds(def), ...secretIds(def, data)])]; if (!ids.length) return data;
+    const at = data[def.scenes?.field] || '', memo = (data._p ||= {});
     for (const id of ids) {
       const m = (memo[id] ||= { mine: !isEmpty(data[id]), at });
       if (m.mine && (!isEmpty(data[id]) || m.at === at)) { m.at = at; continue; }
@@ -344,6 +348,7 @@
     if (vdef) form.versions.push({ ...structuredClone(vdef), id: 'preview' });
     const def = published(form) || fail('這張表單還沒有發布');
     const { _urgent, ...rest } = structuredClone(data); data = derive(def, rest);
+    for (const id of secretIds(def, data)) if (isEmpty(data[id])) data[id] = SECRET;
     const miss = check(def, data, 'submit');
     if (miss.length) fail(miss.join('；'));
     const c = { id: uid(db, 'c'), form: formId, v: def.id, by: userId, no: '', data: structuredClone(data), status: 'running', i: 0, run: 0, tasks: [], log: [], view: [], at: db.now || Date.now(), ...(_urgent ? { urgent: true } : {}) };
@@ -514,6 +519,13 @@
     return { db, id: c.id };
   }
 
+  /* 複製成新公文：只限原填單人。附件要重新選，機密程度回到預設 */
+  function copy(db, caseId, userId) {
+    const c = by(db.cases, caseId); if (!c || c.by !== userId) fail('只有原填單人可以複製這份公文');
+    const def = published(by(db.forms, c.form)) || fail('這張表單還沒有發布'), data = {};
+    for (const f of def.fields) if (editable(f, 'submit') && f.type !== 'file' && !isSecret(f) && f.id in c.data) data[f.id] = structuredClone(c.data[f.id]);
+    return data;
+  }
   function withdraw(db0, caseId, userId) {
     const db = structuredClone(db0), c = by(db.cases, caseId);
     if (c.by !== userId || !['running', 'returned'].includes(c.status)) fail('只有申請人可以撤回未結案的案件');
@@ -681,5 +693,5 @@
     });
   }
 
-  root.Engine = { ctx, NUM, number, serial, usage, tips, kindOf, sceneOf, docsOf, docField, presetIds, compose, sample, preset, eq, linked, useGroup, syncGroup, relabel, OPS, by, test, visible, place, problems, ahead, isInput, editable, locked, derive, sysValue, pending, canView, check, submit, act, withdraw, pull, canPull, urgent, targets, initiator, lastRun, opens, proxiesOf, coTo, iso, depOn, covers, taskOf, due, remind, filesOf, isCo, allowed, forecast, lint, split, compile, autoMap, state, publish, parseFields, defOf, published, isEmpty };
+  root.Engine = { ctx, NUM, number, serial, usage, tips, kindOf, sceneOf, docsOf, docField, presetIds, compose, sample, preset, eq, linked, useGroup, syncGroup, relabel, OPS, by, test, visible, place, problems, ahead, isInput, editable, locked, derive, sysValue, pending, canView, check, submit, act, copy, isSecret, withdraw, pull, canPull, urgent, targets, initiator, lastRun, opens, proxiesOf, coTo, iso, depOn, covers, taskOf, due, remind, filesOf, isCo, allowed, forecast, lint, split, compile, autoMap, state, publish, parseFields, defOf, published, isEmpty };
 })(typeof window === 'undefined' ? globalThis : window);

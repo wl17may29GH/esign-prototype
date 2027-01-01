@@ -349,6 +349,17 @@
     }
     return db;
   };
+  /* 每張公文都要有機密程度；沒有的補上，使用中的公文一併發布新版 */
+  root.demoSecret = function (db0) {
+    const E = root.Engine; let db = structuredClone(db0);
+    for (const { id } of db0.forms) {
+      const doc = E.by(db.forms, id), t = E.by(db.formTpls, doc.formTpl); if (!t || t.fields.some(E.isSecret)) continue;
+      const live = E.state(db, doc) === 'live';
+      t.fields.push({ id: E.by(t.fields, 'k3') ? 'k3s' : 'k3', label: '機密程度', type: 'select', options: ['非機密', '機密'], required: true });
+      if (live) db = E.publish(db, id);
+    }
+    return db;
+  };
   /* 示範：會簽單位附檔並由主管退回，回到發動會簽的主管 */
   root.demoCo = function (db) {
     const E = root.Engine, ok = { type: 'approve' }; let r = E.submit(db, 'f48', 'u1', { k0: ITEMS[0], k1: '一般', k3: '非機密', k7: KIND, k8: '人事', a5: ['acc'], a9: ['兼課申請單.pdf'], a1: '【會簽示範】專任教師校外兼課申請', a2: '檢陳申請單，請核示。' });
