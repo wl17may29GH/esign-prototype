@@ -51,7 +51,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const setDb = d => { S.db = d; db = d; prev = null; };
 const mk = p => p + (++db.n), user = id => by(db.users, id), unit = id => by(db.units, id), me = () => user(ui.me) || db.users[0];
 /* 字體大小以 Word 的字號計，內文預設 14 號；標題和輔助文字依固定比例跟著縮放。並依「放大後還剩多少空間」決定用哪種排版，不只看螢幕寬度 */
-const SIZES = [11, 12, 13, 14, 15, 16, 18, 20], SKEY = 'esign-pt', NKEY = 'esign-nav', TKEY = 'esign-theme', THEMES = [['', '跟隨裝置'], ['light', '淺色'], ['dark', '深色']];
+const SIZES = [11, 12, 13, 14, 15, 16, 18, 20], SKEY = 'esign-pt', NKEY = 'esign-nav', TKEY = 'esign-theme', THEMES = [['', '跟隨', '跟隨裝置的深淺色設定'], ['light', '淺色', '淺色'], ['dark', '深色', '深色']];
 /* 外觀：沒有選擇時跟著裝置的深淺色 */
 let theme = ''; try { const v = localStorage.getItem(TKEY); if (v === 'light' || v === 'dark') theme = v; } catch {}
 const setTheme = v => { theme = v; const r = document.documentElement; if (v) r.dataset.theme = v; else delete r.dataset.theme; try { if (v) localStorage.setItem(TKEY, v); else localStorage.removeItem(TKEY); } catch {} };
@@ -464,7 +464,7 @@ function render() {
   E.remind(db);
   const f = document.activeElement?.id, p = page(), n = mine().length, un = db.cases.filter(unread).length;
   const badge = k => k === 'todo' && n ? `<span class="n">${n}</span>` : k === 'track' && un ? `<span class="n">${un}</span>` : '', a = (k, c = '') => `<a href="#${k}" class="${c}"${k === p ? ' aria-current="page"' : ''}>${NAV[k]}${badge(k)}</a>`;
-  $('side').innerHTML = `<div class="brand"><b>CGU AGE <i class="tag">測試版</i></b><small>長庚大學電子簽核系統</small></div>${btn('nav', '‹ 收起選單', { v: 1 }, 'link navx', 'id="navoff"')}${a('new', p === 'new' ? '' : 'new')}${a('todo')}${a('track')}${adm().length ? `<p>管理</p>${adm().map(k => a(k)).join('')}` : ''}<div class="fs" role="group" aria-label="字體大小與外觀">${btn('size', 'A−', { d: -1 }, '', `aria-label="縮小字體"${pt === SIZES[0] ? ' disabled' : ''}`)}<select id="fsz" aria-label="字體大小">${opt(SIZES.map(n => [n, n === 14 ? '14 號 預設' : `${n} 號`]), pt)}</select>${btn('size', 'A＋', { d: 1 }, '', `aria-label="放大字體"${pt === SIZES.at(-1) ? ' disabled' : ''}`)}<select id="thm" aria-label="外觀">${opt(THEMES.map(([k, n]) => [k, `外觀：${n}`]), theme)}</select></div><div class="who"><span>示範身分</span><select id="who" aria-label="示範身分">${opt(db.users.map(u => [u.id, u.name]), ui.me)}</select></div>`;
+  $('side').innerHTML = `<div class="brand"><b>CGU AGE <i class="tag">測試版</i></b><small>長庚大學電子簽核系統</small></div>${btn('nav', '‹ 收起選單', { v: 1 }, 'link navx', 'id="navoff"')}${a('new', p === 'new' ? '' : 'new')}${a('todo')}${a('track')}${adm().length ? `<p>管理</p>${adm().map(k => a(k)).join('')}` : ''}<div class="fs" role="group" aria-label="字體大小">${btn('size', 'A−', { d: -1 }, '', `aria-label="縮小字體"${pt === SIZES[0] ? ' disabled' : ''}`)}<select id="fsz" aria-label="字體大小">${opt(SIZES.map(n => [n, n === 14 ? '14 號 預設' : `${n} 號`]), pt)}</select>${btn('size', 'A＋', { d: 1 }, '', `aria-label="放大字體"${pt === SIZES.at(-1) ? ' disabled' : ''}`)}</div><div class="thm" role="group" aria-label="外觀">${THEMES.map(([k, n, full]) => btn('theme', n, { t: k }, '', `id="thm-${k || 'auto'}" title="${full}" aria-label="${full}" aria-pressed="${theme === k}"`)).join('')}</div><div class="who"><span>示範身分</span><select id="who" aria-label="示範身分">${opt(db.users.map(u => [u.id, u.name]), ui.me)}</select></div>`;
   $('tabs').innerHTML = ['todo', 'new', 'track', ...adm()].map(k => `<a href="#${k}"${k === p ? ' aria-current="page"' : ''}>${NAV[k].replace('公文', k === 'new' ? '公文' : '').replace('與查閱', '').replace('單位與', '')}${badge(k)}</a>`).join('');
   $('main').innerHTML = `<div class="navbar noprint">${btn('nav', `☰ 選單${n ? ` <span class="n" aria-label="待辦 ${n} 件">${n}</span>` : ''}`, { v: 0 }, '', 'id="navon" aria-label="展開選單"')}</div>` + (err ? `<div class="err" role="alert"><ul>${err.split('；').map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '') + (E.hasRole(db, ui.me, 'form') ? numWarn() : '') + V[p]() + `<footer><p><b>CGU Approval &amp; Governance Engine</b><br>Electronic Document &amp; Form Approval System</p><p>這是測試版原型，不是校方正式系統。單位、人員與公文內容都是示範，資料只存在這個瀏覽器，請勿輸入真實公文或個資。${ui.ask === 'reset' ? `會清除所有修改。${btn('reset', '確定還原', {}, 'link red')}${btn('noask', '取消', {}, 'link')}` : btn('ask', '還原示範資料', {}, 'link')}</p></footer>`;
   if (f) $(f)?.focus({ preventScroll: true });
@@ -508,6 +508,7 @@ function confirmOff(o) {
 }
 const A = {
   mlev: d => { ui.ml.ev = d.v; },
+  theme: d => setTheme(d.t),
   size: d => setSize(SIZES[SIZES.indexOf(pt) + Number(d.d)]),
   nav: d => { navOff = d.v === '1'; try { localStorage.setItem(NKEY, navOff ? '1' : ''); } catch {} fit(); setTimeout(() => $(navOff ? 'navon' : 'navoff')?.focus({ preventScroll: true })); },
   goto: d => { ui.cs = null; location.hash = d.h; }, open: d => { if (!ui.cs) ui.sy = scrollY; history[d.rep || ui.cs ? 'replaceState' : 'pushState']({ cs: d.id }, ''); ui.prn = 0; ui.cs = d.id; ui.act = {}; ui.seen[ui.me + d.id] = Date.now(); opened(); top0(); }, td: d => { ui.td = d.v; ui.cs = null; }, close: () => toList(), st: d => { ui.st = d.v; ui.cs = null; }, flclear: () => { ui.fl = {}; ui.cs = null; }, prn: d => { ui.prn = Number(d.v) || 1; ui.full = false; top0(); }, unprn: () => { ui.prn = 0; }, print: () => { const c = by(db.cases, ui.cs), o = document.title; document.title = Letter.fileName(c ? title(c) : (ui.fill[ui.apply] || {}).a1) || o; try { window.print(); } finally { document.title = o; } },
@@ -612,7 +613,7 @@ function refresh(k, id) {
   const n = bad.findIndex(b => b.id === id); if (n >= 0) { bad.splice(n, 1); const x = document.querySelector(`[data-box="${id}"].bad`); x?.classList.remove('bad'); x?.querySelector('.e')?.remove(); }
 }
 document.addEventListener('input', e => {
-  if (['fsz', 'thm'].includes(e.target.id)) return; if (e.target.id === 'pz') { ui.pz = e.target.value; $('pzv').textContent = ui.pz + '%'; const sh = document.querySelector('.sheet'); if (sh) sh.style.zoom = pzoom(); else mount(); return save(); }
+  if (e.target.id === 'fsz') return; if (e.target.id === 'pz') { ui.pz = e.target.value; $('pzv').textContent = ui.pz + '%'; const sh = document.querySelector('.sheet'); if (sh) sh.style.zoom = pzoom(); else mount(); return save(); }
   const t = e.target, d = t.dataset, v = t.type === 'checkbox' ? t.checked : t.value, typing = t.matches('input:not([type=checkbox]),textarea'); prev = null;
   if ($('toast').querySelector('button')) $('toast').innerHTML = '';
   if ('find' in d) { const q = v.trim().toLowerCase(); t.parentNode.querySelectorAll('li').forEach(li => li.hidden = !li.textContent.toLowerCase().includes(q)); return; }
@@ -693,7 +694,7 @@ document.addEventListener('drop', e => {
   drag = null;
 });
 document.addEventListener('dragend', () => { drag = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); });
-document.addEventListener('change', e => { if (e.target.id === 'fsz') { setSize(e.target.value); return render(); } if (e.target.id === 'thm') return setTheme(e.target.value); if (e.target.id !== 'who') return; ui.me = e.target.value; ui.prn = 0; ui.fl = {}; ui.act = {}; ui.cs = null; ui.apply = null; bad = []; err = ''; render(); });
+document.addEventListener('change', e => { if (e.target.id === 'fsz') { setSize(e.target.value); return render(); } if (e.target.id !== 'who') return; ui.me = e.target.value; ui.prn = 0; ui.fl = {}; ui.act = {}; ui.cs = null; ui.apply = null; bad = []; err = ''; render(); });
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a && a.hash === '#' + page()) { ui.cs = ui.apply = null; ui[{ forms: 'form', flows: 'flow', publish: 'doc' }[page()] || 'cs'] = null; ui.act = {}; err = ''; render(); } });
 /* 開著頁面時也會按時催辦，正在填寫時不重畫 */
 setInterval(() => { if (E.remind(db)) { save(); if (!document.activeElement?.matches('input,textarea,select') && !$('dlg').open) render(); } }, 6e4);
