@@ -275,8 +275,9 @@
   };
   /* 獨立表單第一批：人事、採購、總務（使用者 2027-01-01 決定獨立）。主旨、填寫項目、附件與核決者依秘書室網頁及各範例頁（2027-01-01 讀取）整理。
      示範設定：欄位的填寫方式與必填、申請單位核到哪一級、總務處由哪一組承辦、事務組人員。
-     電話申請單、新聞媒體記者入校採訪照相申請單讀不到欄位，沒有製作。 */
-  root.demoGen = function (db0) {
+     電話申請單依秘書室範例頁與總務處空白表單，記者入校申請單依總務處空白表單（2027-01-01 讀取）。
+     only：只補指定的公文，供舊資料升級用。 */
+  root.demoGen = function (db0, only) {
     const E = root.Engine; let db = structuredClone(db0); const has = (k, id) => !!E.by(db[k], id);
     if (!has('units', 'aff')) { db.units.push(unit('aff', '事務組', 'gen')); db.users.push(user('u27', 'aff', '事務組窗口', 1, { window: true }), user('u28', 'aff', '事務組組長', 2, { manager: true })); }
     const base = f => ({ ...structuredClone(E.by(E.by(db.formTpls, 'gbase')?.fields || [], f) || {}), id: f, src: 'gbase/' + f }), R = { required: true }, W = { wide: true }, RW = { ...R, ...W };
@@ -285,6 +286,7 @@
     const TOP = ['總務長', '主任秘書', '校長'], top = (src, map) => one('k20', '由誰核決', TOP, { ...RW, derive: { field: src, map } });
     const why = ['無合約品項', '合約最小訂購量大於需求', '合約交貨天數過長', '合約品項不符需求'];
     const V8 = ['對本職工作有不良影響', '有損學校或教師形象', '洩漏公務機密', '營私舞弊', '職務上不當利益輸送', '支用公款或不當利用學校公物', '違反教育中立', '危害教師安全或健康'];
+    const NL = '增設專用外線或國際電話', NI = '增設國內或內線電話', XL = '撤銷線路', AE = '增設副機', ME = '遷移副機', XE = '撤銷副機', SC = '公務群組簡碼', MB = '手機', OE = '其他', TEL = [NL, NI, XL, AE, ME, XE, SC, MB, OE], off = (...on) => TEL.filter(x => !on.includes(x));
     const forms = [
       { id: 'fpart', cat: '人事', code: 'HR-PART', name: '專任教師校外兼職評估表', desc: '檢討教師校外兼職情形，由人事室主管核決', flow: 'twhrc', files: ['其他相關資料（PDF）'], fields: [
         N('n1', '提出時間', '依專任教師兼職辦法，系所應於每學年度終了時檢討教師校外兼職情形。'), { ...T('t1', '教師所屬單位', 'unit'), src: 'gteach/t1' }, { ...T('t2', '教師姓名'), src: 'gteach/t2' },
@@ -319,7 +321,18 @@
         one('m1', '要辦理', ['申請', '退宿'], RW), T('m2', '申請人姓名'), T('m3', '申請人單位', 'unit'), T('m4', '分機', 'text', { ...R, off: ['退宿'] }), T('m5', '手機', 'text', { ...R, off: ['退宿'] }), T('m6', '常用電子郵件', 'text', { ...RW, off: ['退宿'] }), one('m7', '已閱讀並同意住宿須知', ['是'], { ...R, off: ['退宿'] }),
         one('m8', '私人物品已清空', ['是'], { ...R, off: ['申請'], hint: '房間清空後才能送出' }), T('m9', '預計歸還鑰匙日期', 'date', { ...R, off: ['申請'] }), T('m10', '預計歸還鑰匙時間', 'text', { ...R, off: ['申請'], hint: '例如 14:00' })] },
       { id: 'fcar', cat: '總務', code: 'GA-CAR', name: '派車單', desc: '派車需求，由一級主管核決', flow: 'twcar', a1: '【表單呈報】長庚大學派車單', fields: [
-        N('n1', '送出前', '請先洽總務處專人確認派車需求。'), T('r1', '使用人'), T('r2', '使用目的'), T('r3', '開始日期', 'date'), T('r4', '結束日期', 'date'), T('r5', '起點'), T('r6', '目的地'), T('r7', '候車地點')] }];
+        N('n1', '送出前', '請先洽總務處專人確認派車需求。'), T('r1', '使用人'), T('r2', '使用目的'), T('r3', '開始日期', 'date'), T('r4', '結束日期', 'date'), T('r5', '起點'), T('r6', '目的地'), T('r7', '候車地點')] },
+      { id: 'ftel', cat: '總務', code: 'GA-TEL', name: '電話申請單', desc: '線路、副機、公務群組簡碼與手機申請', flow: 'twga', scene: 'e1', items: Object.fromEntries(TEL.map(x => [x, '【表單呈報】電話申請單'])), files: ['電話配置圖（視個案）'], fill: { e20: 'c4', e21: 'c4', e22: 'c4' }, fields: [
+        one('e1', '申請類別', TEL, RW), one('k20', '由誰核決', ['總務長', '校長'], { ...RW, derive: { field: 'e1', map: { [NL]: '校長', [NI]: '總務長', [AE]: '總務長', [ME]: '總務長', [XE]: '總務長', [MB]: '校長' } }, hint: '專用外線、國際電話和手機由校長核決；內線和國內電話由總務長核決' }),
+        T('e2', '使用人'), T('e3', '分機'), T('e4', '職稱'), T('e5', '部門代號'),
+        one('e6', '申請線路等級', ['專用外線', '甲級（國際長途）'], { ...R, off: off(NL) }), one('e7', '申請線路等級', ['乙級（國內長途）', '丙級（市區電話）', '丁級（內部專用）'], { ...R, off: off(NI) }), T('e8', '線數', 'number', { ...R, over: 0, limit: '必須大於 0', off: off(NL, NI, XL) }),
+        T('e9', '撤銷的電話號碼', 'text', { ...R, off: off(XL) }), T('e10', '副機號碼', 'text', { ...R, off: off(AE, ME, XE) }), one('e11', '簡碼要辦理', ['申請', '撤銷'], { ...R, off: off(SC) }), T('e12', '要撤銷的簡碼', 'text', { ...R, off: off(SC), showIf: is('e11', '撤銷') }), T('e13', '申請內容', 'text', { ...RW, off: off(MB, OE) }),
+        T('e14', '原設置地點', 'text', { ...RW, off: off(ME), hint: '大樓、樓層與室名' }), T('e15', '設置地點', 'text', { ...RW, off: [SC, MB], hint: '大樓、樓層與室名；遷移副機請填新地點' }), T('e16', '希望裝設或拆遷日期', 'date', {}), T('e17', '申請理由', 'textarea', { ...RW, hint: '請詳述需求' }),
+        T('e20', '擬分配號碼', 'text', {}), T('e21', '分配後尚餘線路數', 'number', {}), T('e22', '預定施工完成日期', 'date', {})] },
+      { id: 'fpress', cat: '總務', code: 'GA-PRESS', name: '新聞媒體記者入校採訪照相申請單', desc: '媒體入校採訪或拍照，經秘書室審核後由總務長核決', flow: 'twpress', fields: [
+        N('n1', '送出時間', '請在採訪前三日完成簽核並送達總務處。'), T('g1', '申請單位聯絡人'), T('g2', '分機'), T('g3', '手機'), T('g4', '受訪單位'), T('g5', '媒體公司名稱'), T('g6', '車號', 'text', {}), T('g7', '來訪目的', 'textarea', RW), T('g8', '入校日期', 'date'), T('g9', '入校時間', 'text', { ...R, hint: '例如 14:00' }),
+        one('g10', '是否預留車位', ['不用', '要預留'], R), T('g11', '預留車位數', 'number', { ...R, over: 0, limit: '必須大於 0', showIf: is('g10', '要預留') }), T('g12', '車位地點', 'text', { ...R, showIf: is('g10', '要預留') }), one('g13', '引導方式', ['自行派員引導', '警衛室協助引導'], { showIf: is('g10', '要預留') }),
+        one('g14', '是否需要通報', ['不需要', '需要'], R), T('g15', '通報聯絡人', 'text', { ...R, showIf: is('g14', '需要') }), T('g16', '通報聯絡人手機', 'text', { ...R, showIf: is('g14', '需要') }), T('g17', '備註', 'text', W)] }];
     const slot = (id, label, type, o) => ({ id, label, type, ...o }), S20 = slot('xk20', '由誰核決', 'select', { options: TOP }), S5 = slot('xa5', '建議會簽單位', 'units'), S11 = slot('xk11', '核准後也通知', 'users'), S15 = slot('xk15', '秘書室建議會簽單位', 'units'), SQ = slot('xq6', '預算金額', 'number');
     const ret = { allowReturn: true, allowAdd: true }, big = value => ({ field: 'xq6', op: 'gt', value });
     const un = (id, name, u, level = 3, o) => ({ id, name, type: 'unit', from: 'fixed', unit: u, level, rules: [], ...ret, ...o }), sec = (level, o) => un('c5', '秘書室', 'secd', level, { coField: 'xk15', coAt: 2, coTo: 'match', skipOwn: true, ...o });
@@ -337,14 +350,16 @@
       { id: 'twsole', name: '主管審核後呈校長核決流程', slots: [S5, S15, S11], flow: st([sec(4)]) },
       { id: 'twtick', name: '計時票領用流程', slots: [slot('xy3', '領用數量', 'number'), slot('xy4', '一個月內是否領用過', 'select', { options: [...YN] }), S5, S11], flow: st([un('c4', '總務處核決', 'aff')], { head: { level: 2, rules: [{ field: 'xy3', op: 'gte', value: '2', level: 3 }, { field: 'xy4', op: 'eq', value: '是', level: 3 }] } }) },
       { id: 'twdorm', name: '單身宿舍流程', slots: [slot('xm1', '要辦理', 'select', { options: ['申請', '退宿'] }), S5, S11], flow: st([un('c8', '事務組初審', 'aff', 2, { when: { field: 'xm1', op: 'eq', value: '申請' } }), un('c9', '人事室審核', 'hr', 2, { when: { field: 'xm1', op: 'eq', value: '申請' } }), un('c4', '事務組核決', 'aff', 2)], { head: { level: 2 } }) },
-      { id: 'twcar', name: '一級主管核決並通知總務處流程', slots: [S5, S11], flow: st([], { units: ['gen', 'aff'], head: { name: '主管核決' } }) }];
+      { id: 'twcar', name: '一級主管核決並通知總務處流程', slots: [S5, S11], flow: st([], { units: ['gen', 'aff'], head: { name: '主管核決' } }) },
+      { id: 'twpress', name: '秘書室審核後由總務長核決流程', slots: [S5, S11], flow: st([un('c8', '秘書室審核', 'secd', 3, { skipOwn: true }), un('c4', '總務處核決', 'aff')]) }];
+    if (only) { const keep = forms.filter(f => only.includes(f.id)), need = keep.map(f => f.flow); forms.splice(0, forms.length, ...keep); flows.splice(0, flows.length, ...flows.filter(w => need.includes(w.id))); }
     for (const w of flows) if (!has('flowTpls', w.id)) db.flowTpls.push(w);
     for (const f of forms) {
       if (has('forms', f.id)) continue;
       const w = E.by(db.flowTpls, f.flow), viaSec = w.slots.some(s => s.id === 'xk15'), one1 = k => ({ preset: { a1: f.items?.[k] || f.a1 || `【表單呈報】${f.name}`, k3: '機密' }, files: [...(f.itemFiles?.[k] || []), ...(f.files || [])] });
       if (!has('formTpls', 't' + f.id)) db.formTpls.push({ id: 't' + f.id, name: f.name, fields: [...structuredClone(f.fields), base('a1'), base('a9'), T('a5', '建議會簽單位', 'units', { ...W, hint: '主管簽核時可以調整' }), { ...base('k3'), more: false }, base('k11'), ...(viaSec ? [T('k15', '秘書室建議會簽單位', 'units', W)] : [])],
         scenes: { field: f.scene || '', items: f.scene ? Object.fromEntries(Object.keys(f.items).map(k => [k, one1(k)])) : { '*': one1() } } });
-      const doc = { id: f.id, code: 'DEMO-' + f.code, name: f.name, desc: f.desc, cat: f.cat, numbering: '', versions: [], formTpl: 't' + f.id, flowTpl: f.flow, map: {}, fill: viaSec ? { k15: 'c5' } : {}, also: { a5: ['c2'] } };
+      const doc = { id: f.id, code: 'DEMO-' + f.code, name: f.name, desc: f.desc, cat: f.cat, numbering: '', versions: [], formTpl: 't' + f.id, flowTpl: f.flow, map: {}, fill: { ...(viaSec ? { k15: 'c5' } : {}), ...f.fill }, also: { a5: ['c2'] } };
       db.forms.push(doc); E.autoMap(db, doc); db = E.publish(db, f.id);
     }
     return db;

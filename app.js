@@ -40,6 +40,7 @@ if (!S.db.demo7) { try { S.db = demoLetter(S.db); S.db.demo7 = true; } catch (e)
 if (!S.db.demo8) { try { S.db = demoOwn(S.db); S.db.demo8 = true; } catch (e) { console.warn(e.message); } }
 if (!S.db.demo9) { try { S.db = demoGen(S.db); S.db.demo9 = true; } catch (e) { console.warn(e.message); } }
 if (!S.db.demo10) { try { S.db = demoSecret(S.db); S.db.demo10 = true; } catch (e) { console.warn(e.message); } }
+if (!S.db.demo11) { try { S.db = demoGen(S.db, ['ftel', 'fpress']); S.db.demo11 = true; } catch (e) { console.warn(e.message); } }
 let db, ui;
 const bind = () => { db = S.db; ui = S.ui; db.look = 3; }; bind();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };

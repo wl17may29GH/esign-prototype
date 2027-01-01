@@ -81,6 +81,18 @@
         delete data[id]; const r2 = E.submit(db, f.id, 'u1', data); assert(by(r2.db.cases, r2.id).data[id] === '機密', '空白送出時沒有套用機密');
       });
     }
+    /* 走到結案，回傳依序簽核的人 */
+    const signers = (id, scene, patch = {}) => { const def = E.published(by(db.forms, id)), d = { ...fill(db, def, scene), ...patch }, c = approveAll(E.submit(db, id, 'u1', d)); return c.log.filter(l => l.type === 'approve').map(l => l.user); };
+    for (const [scene, top] of [['增設專用外線或國際電話', 'u14'], ['增設國內或內線電話', 'u7'], ['增設副機', 'u7'], ['遷移副機', 'u7'], ['撤銷副機', 'u7'], ['手機', 'u14']])
+      test(`電話申請單（${scene}）：由${by(db.users, top).name}核決`, () => { const s = signers('ftel', scene); assert(s.at(-1) === top, `最後由 ${by(db.users, s.at(-1)).name} 核決`); assert(top === 'u14' || !s.includes('u14'), '不該送到校長'); });
+    for (const [pick, top] of [['校長', 'u14'], ['總務長', 'u7']]) test(`電話申請單（其他）：可選${pick}核決`, () => { const s = signers('ftel', '其他', { k20: pick }); assert(s.at(-1) === top, `最後由 ${by(db.users, s.at(-1)).name} 核決`); });
+    test('記者入校申請單：主管、秘書室、總務長依序簽核', () => { const s = signers('fpress', ''), i = ['u3', 'u13', 'u7'].map(u => s.indexOf(u)); assert(i.every((x, n) => x >= 0 && (!n || x > i[n - 1])) && s.at(-1) === 'u7' && !s.includes('u14'), s.map(u => by(db.users, u).name).join('→')); });
+    test('舊資料升級：只補新公文，不重複', () => { const old = structuredClone(db); old.forms = old.forms.filter(f => !['ftel', 'fpress', 'fcar'].includes(f.id)); const n = demoGen(old, ['ftel', 'fpress']); assert(n.forms.length === old.forms.length + 2 && !by(n.forms, 'fcar'), '補的公文不對'); assert(demoGen(n, ['ftel', 'fpress']).forms.length === n.forms.length, '重複新增'); });
+    test('換了申請類別後，不沿用先前自動帶入的核決者', () => {
+      const def = E.published(by(db.forms, 'ftel')), d = { e1: '增設副機' }, run = () => E.preset(db, def, E.derive(def, d));
+      run(); assert(d.k20 === '總務長', '沒有自動帶入'); d.e1 = '公務群組簡碼'; run(); assert(E.isEmpty(d.k20), `沿用了 ${d.k20}`);
+      d.k20 = '校長'; run(); assert(d.k20 === '校長', '自己選的被清掉'); d.e1 = '手機'; run(); assert(d.k20 === '校長', '手機應由校長核決');
+    });
     test('複製公文只限原填單人，附件與機密程度不帶入', () => {
       const r = start(), c = by(r.db.cases, r.id); c.data.k3 = '非機密'; c.data.a9 = ['x.pdf'];
       for (const u of r.db.users) if (u.id !== 'u1') { let e; try { E.copy(r.db, r.id, u.id); } catch (x) { e = x; } assert(e, `${u.name} 竟然可以複製`); }

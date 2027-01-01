@@ -1,4 +1,5 @@
-:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--soft:light-dark(#f4f4f2,#1a2026);--ink:light-dark(#101418,#f1f2f0);--mute:light-dark(#5c636b,#a3abb3);--line:light-dark(#dededa,#323a42);--sun:#ffd84a;--sunsoft:light-dark(#fff5cc,#3a3214);--red:light-dark(#b3261e,#ff8d83)}
+/* --sun 是長庚大學標準橘（RGB 243,152,0）。只當底色或外框，上面配深色字；白底上不拿來當文字色，對比不足 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--soft:light-dark(#f4f4f2,#1a2026);--ink:light-dark(#101418,#f1f2f0);--mute:light-dark(#5c636b,#a3abb3);--line:light-dark(#dededa,#323a42);--sun:#f39800;--sunsoft:light-dark(#fdebcf,#3d2a0a);--red:light-dark(#b3261e,#ff8d83)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.6 Manrope,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip;display:grid;grid-template-columns:14.75rem minmax(0,1fr);min-height:100vh}

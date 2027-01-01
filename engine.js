@@ -87,8 +87,10 @@
   const sample = (db, def, data, id) => compose(db, def, data, sceneOf(def, data)?.preset?.[id] ?? (isSecret(by(def.fields, id)) ? SECRET : undefined));
   /* 只更新申請人沒有動過的內容；動過的保留，由申請人決定要不要改用範例 */
   function preset(db, def, data) {
-    const ids = [...new Set([...presetIds(def), ...secretIds(def, data)])]; if (!ids.length) return data;
+    const ids = [...new Set([...presetIds(def), ...secretIds(def, data)])], auto = def.fields.filter(f => f.derive?.field); if (!ids.length && !auto.length) return data;
     const at = data[def.scenes?.field] || '', memo = (data._p ||= {});
+    /* 先前由系統帶入、換了來源後不再帶入的欄位要清空，避免沿用不適用的值 */
+    for (const f of auto) { const k = '@' + f.id, now = locked(f, data); if (memo[k] && !now) data[f.id] = ''; memo[k] = now; }
     for (const id of ids) {
       const m = (memo[id] ||= { mine: !isEmpty(data[id]), at });
       if (m.mine && (!isEmpty(data[id]) || m.at === at)) { m.at = at; continue; }

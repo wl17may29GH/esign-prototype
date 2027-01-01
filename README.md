@@ -2,6 +2,8 @@
 
 重構線上核簽系統的前端原型。**不是校方正式系統**：單位、人員與公文都是示範，資料只存在瀏覽器的 `localStorage`，請勿輸入真實公文或個資。
 
+線上測試版：https://wl17may29gh.github.io/esign-prototype/
+
 ## 執行
 
 純 HTML / CSS / JS，不需要安裝套件或建置：
