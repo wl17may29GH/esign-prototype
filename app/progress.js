@@ -35,6 +35,7 @@ const verb = l =>
       : l.pass
       ? `，改送${uname(l.pass)}核決`
       : '') +
+    (l.reuse ? `，沿用${unames(l.reuse)}上次的會簽意見` : '') +
     (l.raise ? `，核決者由「${l.raise.from}」改為「${l.raise.to}」` : '') +
     (l.next ? `，指定送${uname(l.next)}` : '') +
     (l.jump ? `（略過${l.jump.map(uname).join('、')}）` : '');

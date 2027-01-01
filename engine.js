@@ -36,8 +36,8 @@
   const isInput = f => !STATIC.includes(f.type);
   const editable = (f, at) => isInput(f) && (place(f) === at || (f.alsoAt || []).includes(at));
 
-  /* 自動帶入：來源欄位的選項有對應值就帶入並鎖定；沒有對應值時由填單人自行填寫 */
-  const locked = (f, data) => !!f.derive?.field && !isEmpty(f.derive.map?.[data[f.derive.field]]);
+  /* 自動帶入：來源欄位的選項有對應值就帶入並鎖定；沒有對應值時由填單人自行填寫。權責單位設為可以修改（soft）時只帶入、不鎖定 */
+  const locked = (f, data) => !f.soft && !!f.derive?.field && !isEmpty(f.derive.map?.[data[f.derive.field]]);
   function derive(def, data) {
     for (const f of def.fields) if (locked(f, data)) data[f.id] = structuredClone(f.derive.map[data[f.derive.field]]);
     return data;
@@ -83,6 +83,13 @@
   /* 公文一律預設機密，填單人可以改成非機密。用選項認欄位，自行設計的表單也適用；公函的法定「密等」不在此列 */
   const SECRET = '機密', OPEN = '非機密';
   const isSecret = f => f.type === 'select' && [SECRET, OPEN].every(x => (f.options || []).includes(x));
+  /* 權責單位鎖定的預設內容：照範例帶入，申請人不能修改。機密程度一律由申請人決定，不能鎖定 */
+  const fixed = (def, f, data) => { const s = sceneOf(def, data); return !!s?.lock?.includes(f.id) && !isEmpty(s.preset?.[f.id]) && !isSecret(f); };
+  function fix(db, def, data, userId) {
+    const was = ctx.user; if (userId) ctx.user = userId;
+    for (const f of def.fields) if (fixed(def, f, data)) data[f.id] = sample(db, def, data, f.id);
+    ctx.user = was; return data;
+  }
   const secretIds = (def, data) => { const { shown } = visible(def, data); return def.fields.filter(f => isSecret(f) && shown.has(f.id) && editable(f, 'submit')).map(f => f.id); };
   const sample = (db, def, data, id) => compose(db, def, data, sceneOf(def, data)?.preset?.[id] ?? (isSecret(by(def.fields, id)) ? SECRET : undefined));
   /* 只更新申請人沒有動過的內容；動過的保留，由申請人決定要不要改用範例 */
@@ -90,9 +97,15 @@
     const ids = [...new Set([...presetIds(def), ...secretIds(def, data)])], auto = def.fields.filter(f => f.derive?.field); if (!ids.length && !auto.length) return data;
     const at = data[def.scenes?.field] || '', memo = (data._p ||= {});
     /* 先前由系統帶入、換了來源後不再帶入的欄位要清空，避免沿用不適用的值 */
-    for (const f of auto) { const k = '@' + f.id, now = locked(f, data); if (memo[k] && !now) data[f.id] = ''; memo[k] = now; }
+    for (const f of auto) {
+      const k = '@' + f.id;
+      /* 可以修改的自動帶入：填單人改過就保留，沒改過才跟著來源更新 */
+      if (f.soft) { const v = f.derive.map?.[data[f.derive.field]] ?? ''; if (!eq(v, memo[k]) && (isEmpty(data[f.id]) || eq(data[f.id], memo[k]))) data[f.id] = structuredClone(v); memo[k] = v; continue; }
+      const now = locked(f, data); if (memo[k] && !now) data[f.id] = ''; memo[k] = now;
+    }
     for (const id of ids) {
       const m = (memo[id] ||= { mine: !isEmpty(data[id]), at });
+      if (fixed(def, by(def.fields, id), data)) { data[id] = sample(db, def, data, id); Object.assign(m, { mine: false, at }); continue; }
       if (m.mine && (!isEmpty(data[id]) || m.at === at)) { m.at = at; continue; }
       data[id] = sample(db, def, data, id); Object.assign(m, { mine: false, at });
     }
@@ -311,7 +324,8 @@
     }
     if (stage.type === 'counter') {
       const src = stage.from === 'field' ? live[stage.field] : stage.units;
-      const units = [].concat(isEmpty(src) ? [] : src);
+      const all = [].concat(isEmpty(src) ? [] : src), old = c.reuse ? all.filter(u => answered(c, u)) : [], units = all.filter(u => !old.includes(u));
+      if (old.length) { c.reuse.push(...old); if (!units.length) { log(db, c, { type: 'skip', name: stage.name, reuse: old }); return enter(db, c, i + 1); } }
       if (!units.length) { log(db, c, { type: 'skip', name: stage.name }); return enter(db, c, i + 1); }
       const last = c.tasks.filter(t => t.kind === 'review' && t.status === 'done' && !t.parent && !t.redo && !t.via).at(-1);
       c.sender = last ? last.user : c.by;
@@ -423,11 +437,11 @@
       else {
         stage = by(def.flow, task.stage); const actor = by(db.users, task.user);
         if (!isCo(task) && (task.parent || !['chain', 'unit'].includes(stage.type) || task.kind === 'recheck')) return null;
-        if (mismatch(db, c, stage, task, actor) || pending(db, c, task, actor).length) return null;
+        if (mismatch(db, c, stage, task, actor) || pending(db, c, task, actor).some(u => !(o.again === 'keep' && mayReuse(db, task) && answered(c, u)))) return null;
         f = from(db, task, actor);
       }
       const was = c.tasks.map(t => t.id);
-      r = act(db, c.id, task.id, task.user, { type: task.kind === 'revise' ? 'revise' : 'approve' }); r.fresh = by(r.db.cases, r.id).tasks.filter(t => !was.includes(t.id));
+      r = act(db, c.id, task.id, task.user, { type: task.kind === 'revise' ? 'revise' : 'approve', again: o.again }); r.fresh = by(r.db.cases, r.id).tasks.filter(t => !was.includes(t.id));
     } else {
       const def = structuredClone(published(form)); def.fields.forEach(x => { x.required = false; }); def.easy = true;
       r = submit(db, form.id, o.user, o.data, def); r.fresh = by(r.db.cases, r.id).tasks;
@@ -463,6 +477,19 @@
     }
   }
 
+  /* 修正後重送：上次會簽都已回覆、沒有退回的單位，主管可以沿用上次的意見，不必重新會簽 */
+  const lastCo = (c, u) => (c.co || []).findLast(r => r.units.includes(u));
+  function answered(c, u) { const r = lastCo(c, u), l = r ? c.tasks.filter(t => t.ev === r.n && t.unit === u) : []; return l.length > 0 && l.every(t => t.redo && t.status === 'done'); }
+  const mayReuse = (db, task) => task.kind !== 'revise' && !isCo(task) && !task.parent && by(db.users, task.user).level >= 2;
+  /* 這次核准會再送會簽的單位中，哪些可以沿用，以及上次會簽後改過什麼。沒有可以沿用的就是 null */
+  function recount(db0, { caseId, taskId, data }) {
+    const c0 = by(db0.cases, caseId), t0 = by(c0.tasks, taskId); if (!t0 || !mayReuse(db0, t0) || !c0.tasks.some(t => t.ev && t.redo)) return null;
+    const db = structuredClone(db0), def = defOf(db, c0); def.fields.forEach(f => { f.required = false; }); def.easy = true;
+    const c = by(act(db, caseId, taskId, t0.user, { type: 'approve', decide: 'keep', data }).db.cases, caseId), units = [...new Set(c.co.slice(c0.co.length).flatMap(r => r.units))].filter(u => answered(c0, u)); if (!units.length) return null;
+    const from = Math.min(...units.map(u => c0.log.findLastIndex(l => l.ev === lastCo(c0, u).n)));
+    return { units, changes: [...new Set(c0.log.slice(from + 1).filter(l => !l.void).flatMap(l => [...(l.changes || []), ...(l.files?.length ? ['附件'] : [])]))] };
+  }
+
   const published = f => f.versions.at(-1);
   const cancelOpen = c => c.tasks.forEach(t => { if (t.status === 'open' || t.status === 'waiting') t.status = 'cancelled'; });
 
@@ -470,7 +497,7 @@
     const db = structuredClone(db0), form = by(db.forms, formId);
     if (vdef) form.versions.push({ ...structuredClone(vdef), id: 'preview' });
     const def = published(form) || fail('這張表單還沒有發布');
-    const { _urgent, _next, ...rest } = structuredClone(data); data = derive(def, rest);
+    const { _urgent, _next, ...rest } = structuredClone(data); data = fix(db, def, derive(def, rest), userId);
     for (const id of secretIds(def, data)) if (isEmpty(data[id])) data[id] = SECRET;
     const miss = check(def, data, 'submit');
     if (miss.length) fail(miss.join('；'));
@@ -654,13 +681,13 @@
     const changes = [];
     if (a.data && (can.edit || can.revise)) {
       const where = can.revise ? 'submit' : task.stage;
-      for (const f of def.fields) if (editable(f, where) && !locked(f, { ...c.data, ...a.data }) && f.id in a.data && JSON.stringify(a.data[f.id]) !== JSON.stringify(c.data[f.id])) {
+      for (const f of def.fields) if (editable(f, where) && !locked(f, { ...c.data, ...a.data }) && !(can.revise && fixed(def, f, { ...c.data, ...a.data })) && f.id in a.data && JSON.stringify(a.data[f.id]) !== JSON.stringify(c.data[f.id])) {
         if (f.type === 'file') attach(db, c, signer, [].concat(a.data[f.id] || []).filter(x => !(c.data[f.id] || []).includes(x)));
         changes.push(f.label); c.data[f.id] = structuredClone(a.data[f.id]);
       }
     }
     /* 自動帶出的核決者重算後，仍保留幕僚單位改過的層級 */
-    if (can.revise) { derive(def, c.data); for (const u of c.raised || []) if (u.f && locked(by(def.fields, u.f), c.data) && c.data[u.f] === u.from) c.data[u.f] = u.to; }
+    if (can.revise) { fix(db, def, derive(def, c.data), c.by); for (const u of c.raised || []) if (u.f && locked(by(def.fields, u.f), c.data) && c.data[u.f] === u.from) c.data[u.f] = u.to; }
     const box = can.revise && 'need:' + docField(def);
     if (box && a.data?.[box]) {
       for (const d of docsOf(def, c.data)) { const old = c.data[box]?.[d.name] || [], add = (a.data[box][d.name] || []).filter(x => !old.includes(x)); if (add.length) { attach(db, c, signer, add, d.name); changes.push(d.name); } }
@@ -684,11 +711,14 @@
           entry.pass = task.pass;
         } else throw Object.assign(new Error(`層級足夠，但不是「${unitName}」的主管，請選擇要自行核決或改送`), { off });
       }
-      const send = task.pass ? [] : pending(db, c, task, actor);
+      if (a.again === 'keep' && mayReuse(db, task)) c.reuse = [];
+      const ask = task.pass ? [] : pending(db, c, task, actor), old = c.reuse ? ask.filter(u => answered(c, u)) : [], send = ask.filter(u => !old.includes(u)); let mine;
+      if (old.length) { ((c.sent ||= {})[stage.id] ||= []).push(...old); c.reuse.push(...old); }
       if (send.length) {
         ((c.sent ||= {})[stage.id] ||= []).push(...send);
-        log(db, c, { type: 'counter', units: send, ...entry }); spawn(db, c, stage, task, actor, send);
-      } else { close(); log(db, c, { type: 'approve', ...entry }); finish(db, c, task, actor, a.next); }
+        log(db, c, { type: 'counter', units: send, ...entry }); mine = c.log.at(-1); spawn(db, c, stage, task, actor, send);
+      } else { close(); log(db, c, { type: 'approve', ...entry }); mine = c.log.at(-1); finish(db, c, task, actor, a.next); }
+      if (c.reuse?.length) mine.reuse = [...new Set(c.reuse)]; delete c.reuse;
     } else if (a.type === 'assign') {
       const to = by(db.users, a.to);
       if (!to || to.unit !== actor.unit || to.id === actor.id) fail('請選擇同單位的承辦人');
@@ -829,10 +859,12 @@
     for (const id of lineage(db, s.unit)) { const n = by(db.units, id)?.name; if (n && s.name.startsWith(n)) return by(db.units, id === s.unit ? to : office(db, to)).name + s.name.slice(n.length); }
     return s.name;
   }
+  /* 核到哪一級也可以依公文設定；流程已依條件決定層級的關卡不適用 */
+  const bizLevel = s => !(s.rules || []).length;
   function applyBiz(db, doc, fields, flow) {
     const off = bizHidden(db, doc), gone = new Set(), cut = new Set();
     for (const s of flow.filter(isBiz)) {
-      const u = by(db.units, doc.biz?.units?.[s.id])?.id; if (!off && !u) continue;
+      const u = by(db.units, doc.biz?.units?.[s.id])?.id, lv = Number(doc.biz?.levels?.[s.id]); if (!off && lv && bizLevel(s)) s.level = lv; if (!off && !u) continue;
       if (s.from === 'field') { gone.add(doc.map?.[s.field]); if (s.when?.field === s.field) delete s.when; }
       if (off) { cut.add(s.id); continue; }
       s.name = bizName(db, s, u); Object.assign(s, { from: 'fixed', unit: u }); delete s.field;
@@ -850,10 +882,16 @@
     if ('off' in change) {
       if (!canHide(db, doc)) fail('這張表單的業管審核是固定關卡，不能隱藏');
       b.off = !!change.off; text = change.off ? '隱藏業管功能' : '顯示業管功能';
+    } else if ('level' in change) {
+      const s = by(bizOf(db, doc), change.stage) || fail('找不到這個業管關卡'), to = Number(change.level), was = Number(b.levels?.[s.id] || s.level), u = b.units?.[s.id] || (s.from === 'field' ? '' : s.unit);
+      if (!bizLevel(s)) fail('這一關依條件決定核到哪一級，請到「設計流程」調整'); if (!(to >= 2 && to < db.levels.length)) fail('請選擇核到哪一級');
+      if (u && !superior(db, u, to - 1)) fail(`「${name(u)}」找不到${db.levels[to - 1]}，不能完成這一關的審核`);
+      b.levels = { ...b.levels }; if (to !== Number(s.level)) b.levels[s.id] = to; else delete b.levels[s.id];
+      text = `${s.name}：核到${db.levels[was - 1] || '不限'} 改為 ${db.levels[to - 1]}`;
     } else {
       const s = by(bizOf(db, doc), change.stage) || fail('找不到這個業管關卡'), was = b.units?.[s.id] || (s.from === 'field' ? '' : s.unit), to = change.unit || '';
       if (to ? !by(db.units, to) : s.from !== 'field') fail('請選擇業管單位');
-      if (to) { windowOf(db, to); const need = Math.max(...[s.level, ...(s.rules || []).map(r => r.level)].map(Number)); if (need && !superior(db, to, need - 1)) fail(`「${name(to)}」找不到${db.levels[need - 1]}，不能完成這一關的審核`); }
+      if (to) { windowOf(db, to); const need = Math.max(...[bizLevel(s) && b.levels?.[s.id] || s.level, ...(s.rules || []).map(r => r.level)].map(Number)); if (need && !superior(db, to, need - 1)) fail(`「${name(to)}」找不到${db.levels[need - 1]}，不能完成這一關的審核`); }
       b.units = { ...b.units }; if (to && !(s.from !== 'field' && to === s.unit)) b.units[s.id] = to; else delete b.units[s.id];
       text = `${s.name}：${name(was)} 改為 ${name(to)}`;
     }
@@ -887,7 +925,7 @@
       if (f) map[s.id] = f.id;
     }
     doc.map = map;
-    for (const k of Object.keys(doc.biz?.units || {})) if (!by(wt?.flow || [], k)) delete doc.biz.units[k];
+    for (const o of [doc.biz?.units, doc.biz?.levels]) for (const k of Object.keys(o || {})) if (!by(wt?.flow || [], k)) delete o[k];
     for (const k of Object.keys(doc.co || {})) if (!by(wt?.flow || [], k)) delete doc.co[k];
     for (const k of Object.keys(doc.fill || {})) if (!by(ft?.fields || [], k) || !by(wt?.flow || [], doc.fill[k])) delete doc.fill[k];
     for (const k of Object.keys(doc.also || {})) { doc.also[k] = by(ft?.fields || [], k) ? doc.also[k].filter(x => by(wt?.flow || [], x)) : []; if (!doc.also[k].length) delete doc.also[k]; }
@@ -945,5 +983,5 @@
     });
   }
 
-  root.Engine = { ctx, NUM, number, serial, usage, tips, kindOf, sceneOf, docsOf, docField, presetIds, compose, sample, preset, eq, linked, useGroup, syncGroup, relabel, OPS, by, test, visible, place, problems, ahead, isInput, editable, locked, derive, sysValue, pending, canView, check, submit, act, copy, isSecret, withdraw, pull, canPull, canWithdraw, nexts, urgent, targets, initiator, lastRun, staffSays, opens, proxiesOf, coTo, iso, depOn, addDep, endDep, covers, taskOf, due, remind, filesOf, isCo, allowed, forecast, lint, split, compile, GENERAL, bizOf, bizHidden, canHide, canBiz, setBiz, ROLES, hasRole, consentOf, signConsent, setRole, setWindow, restorePoints, restore, autoMap, state, publish, parseFields, defOf, published, isEmpty };
+  root.Engine = { ctx, NUM, number, serial, usage, tips, kindOf, sceneOf, docsOf, docField, presetIds, compose, sample, preset, eq, linked, useGroup, syncGroup, relabel, OPS, by, test, visible, place, problems, ahead, isInput, editable, locked, derive, fixed, fix, answered, recount, bizLevel, sysValue, pending, canView, check, submit, act, copy, isSecret, withdraw, pull, canPull, canWithdraw, nexts, urgent, targets, initiator, lastRun, staffSays, opens, proxiesOf, coTo, iso, depOn, addDep, endDep, covers, taskOf, due, remind, filesOf, isCo, allowed, forecast, lint, split, compile, GENERAL, bizOf, bizHidden, canHide, canBiz, setBiz, ROLES, hasRole, consentOf, signConsent, setRole, setWindow, restorePoints, restore, autoMap, state, publish, parseFields, defOf, published, isEmpty };
 })(typeof window === 'undefined' ? globalThis : window);

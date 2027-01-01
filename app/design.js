@@ -64,7 +64,7 @@ function deriveBody(f, before) {
   const src = before.filter(x => x.type === 'select');
   const s = by(src, f.derive?.field);
   const v = o => f.derive.map?.[o];
-  return `<div class="wide"><label for="${f.id}-df" class="l">依其他欄位自動帶入（帶入後不再詢問）</label>` +
+  return `<div class="wide"><label for="${f.id}-df" class="l">依其他欄位自動帶入</label>` +
     `<select id="${f.id}-df" data-df>${opt(src.map(x => [x.id, x.label]), f.derive?.field, '不自動帶入')}</select>` +
     `${
       s
@@ -76,7 +76,7 @@ function deriveBody(f, before) {
                   : `<select id="${f.id}-dm${i}" aria-label="${esc(o)} 帶入" data-dm="${esc(o)}">` +
                       `${opt(f.type === 'unit' ? units() : (f.options || []).map(x => [x, x]), v(o), '由填單人選擇')}</select>`
               }` +
-              `</div>`).join('')
+              `</div>`).join('') + ck(f, 'soft', '申請人可以修改帶入的內容')
         : ''
     }` +
     `</div>`;
@@ -387,14 +387,19 @@ function sceneTab(t) {
                 : ''
             }\n` +
             `<section class="box"><h2>預設內容</h2>` +
-            `<p>申請人可以修改，改過的內容不會被取代。用 {欄位名稱} 帶入填寫的內容，例如 {${esc(fs.find(
+            `<p>每一項可以設定申請人能不能修改；可以修改的，改過就不會被取代。用 {欄位名稱} 帶入填寫的內容，例如 {${esc(fs.find(
               f => ['text', 'number'].includes(f.type) && !has.includes(f)
             )?.label
               || fs[0]?.label
               || '欄位')}}。</p>` +
             has.map(f =>
               `<div style="margin-bottom:1rem"><div class="row"><label for="sp-${f.id}">${esc(f.label)}</label>` +
-                `${btn('spdel', '移除預設', { id: f.id }, 'link push')}</div>${ctl(f)}</div>`).join('') +
+                `${btn('spdel', '移除預設', { id: f.id }, 'link push')}</div>${ctl(f)}` +
+                `${
+                  E.isSecret(f)
+                    ? ''
+                    : `<label class="ck"><input type="checkbox" id="sl-${f.id}" data-sl="${f.id}"${s.lock?.includes(f.id) ? ' checked' : ''}>鎖定，申請人不能修改</label>`
+                }</div>`).join('') +
             `<label for="spa">為其他欄位加上預設內容</label><select id="spa" data-spa>` +
             `${opt(can.filter(f => !has.includes(f)).map(f => [f.id, f.label]), '', '選擇欄位')}</select></section>\n` +
             `<section class="box"><h2>應附文件</h2><p>每行一份，名稱後加 * 表示一定要附。</p>` +
@@ -471,7 +476,7 @@ V.forms = () => {
                 ? `<small class="r">` +
                     [
                       f.more && '收在更多選項',
-                      f.derive?.field && '自動帶入',
+                      f.derive?.field && (f.soft ? '自動帶入，可修改' : '自動帶入並鎖定'),
                       f.showIf?.field && '符合條件才顯示',
                       f.off?.length && t.scenes?.field && '部分情境才顯示',
                       f.id === t.scenes?.field && '用來切換情境',

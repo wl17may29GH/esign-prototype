@@ -13,7 +13,7 @@ function paper(c) {
       && shown.has(f.id)
       && !E.isEmpty(c.data[f.id])
       && !(f.type === 'text' && c.data[f.id] === title(c))
-      && !f.derive?.field
+      && (!f.derive?.field || f.soft || c.raised?.some(u => u.f === f.id))
       && !(t && !ui.act.mode && E.allowed(db, c, t).edit && E.editable(f, t.stage)));
   const says = c.log.filter(l => l.user && l.text && !l.ev && !l.void);
   const files = E.filesOf(db, c);
@@ -96,7 +96,7 @@ function paper(c) {
         `${when(l.at)} ${esc(l.user
           ? `${lname(l)}${verb(l)}`
           : l.type === 'skip'
-          ? `略過「${l.name}」，${l.own ? ownSay(l) : l.same ? `${uname(l.same)}剛簽過` : '不符合啟用條件'}`
+          ? `略過「${l.name}」，${l.own ? ownSay(l) : l.same ? `${uname(l.same)}剛簽過` : l.reuse ? `沿用${unames(l.reuse)}上次的會簽意見` : '不符合啟用條件'}`
           : l.type === 'done'
           ? '結案'
           : `${l.name}：${l.text}`)}` +
@@ -146,7 +146,8 @@ const rounds = c =>
     : '';
 
 const yes = (c, t, data) => {
-  const p = E.pending(db, { ...c, data }, t, user(t.user));
+  const keep = ui.act.again === 'keep' && againOf(c, t);
+  const p = E.pending(db, { ...c, data }, t, user(t.user)).filter(u => !(keep && keep.units.includes(u)));
   const n = signs(t.kind, t.user) ? '核准' : '送出';
   return p.length ? `${n}，先送${unames(p)}會簽` : n;
 };
@@ -163,6 +164,25 @@ const who1 = o =>
     : o.wait
     ? '等其他單位回覆'
     : `進入下一關<small>${esc(o.stage)}：${esc(o.users.map(uname).join('、'))}</small>`;
+
+/* 修正後重送：上次已回覆的會簽單位，由主管決定要不要再送一次。預設重新會簽 */
+function againOf(c, t) {
+  try { return E.recount(db, { caseId: c.id, taskId: t.id, data: ui.act.data }); } catch { return null; }
+}
+
+function againBox(c, t) {
+  const r = againOf(c, t);
+  if (!r) return '';
+  const k = ui.act.again === 'keep' ? 'keep' : 'send';
+  return `<div class="agb"><div class="l" id="agl">${esc(unames(r.units))}上次已回覆，要重新會簽嗎？</div>` +
+    `<small>${r.changes.length ? `上次會簽後修改了：${esc(r.changes.join('、'))}` : '上次會簽後沒有修改內容'}</small>` +
+    `<div class="seg nx" role="group" aria-labelledby="agl">` +
+    [['send', '重新會簽'], ['keep', '沿用上次意見']].map(([v, n]) => btn('again2', n, { v }, '', `aria-pressed="${k === v}"`)).join('') +
+    `</div></div>`;
+}
+
+const actBox = (c, t) =>
+  againBox(c, t) + nextBox({ caseId: c.id, taskId: t.id, data: ui.act.data, again: ui.act.again });
 
 function nextBox(o) {
   let l = null;
@@ -281,7 +301,7 @@ function decide(c, t, def) {
           ...def,
           fields: def.fields.filter(f => f.type !== 'file' || (f.id === E.docField(def) && E.docsOf(def, data).length))
         },
-        E.derive(def, data),
+        E.fix(db, def, E.derive(def, data), c.by),
         'act',
         at
       ) +
@@ -296,7 +316,7 @@ function decide(c, t, def) {
     can.counter && ['counter', '會簽其他單位']
   ].filter(Boolean);
   return `${form ? `<div class="box" style="margin-top:1.375rem">${form}</div>` : ''}<div style="margin-top:1.375rem">${att}</div>` +
-    `<section class="act">${note('你的意見，可不填')}<div id="nxbox">${nextBox({ caseId: c.id, taskId: t.id, data: a.data })}` +
+    `<section class="act">${note('你的意見，可不填')}<div id="nxbox">${actBox(c, t)}` +
     `</div><div class="row">${btn('do', esc(yes(c, t, data)), { t: 'approve' }, 'go', 'id="yes"')}` +
     `${more.map(([k, n]) => btn('mode', n, { m: k })).join('')}<span class="push"></span>` +
     `${

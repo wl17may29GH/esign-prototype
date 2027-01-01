@@ -113,3 +113,6 @@ table.stack td input:not([type=checkbox]){min-width:5rem}
 .self{max-width:44rem}.self h3{margin:1.25rem 0 0.375rem}.self .l{font-weight:700;margin:0.875rem 0 5px}.self .fs,.self .thm{margin:0;padding:0;max-width:26rem}.self .fs button,.self .thm button{min-height:2.75rem}.self textarea{margin-top:0.5rem;min-height:9rem}.self .row{margin-top:0.75rem}.self .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.875rem;margin-top:0.75rem}.self .box label.mute:not(.checks label){font-weight:400}.self #deperr{margin:0.5rem 0 0}.self #deperr:empty{display:none}
 .deps{list-style:none;margin:0;padding:0}.deps li{display:flex;gap:0.75rem;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:0.5rem 0}.deps small{display:block}
 .deps button{flex:none;white-space:nowrap}:root[data-w~=xs] .self .two{grid-template-columns:minmax(0,1fr)}
+/* 鎖定的預設內容 */
+.ro{white-space:pre-wrap;border-left:3px solid var(--line);padding:0.375rem 0 0.375rem 0.75rem;min-height:2.5rem}
+.agb{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.agb small{flex:1 0 100%;order:1}.agb .l{margin:0}

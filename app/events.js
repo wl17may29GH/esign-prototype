@@ -44,7 +44,9 @@ function refresh(k, id) {
   const data = act ? { ...c.data, ...ui.act.data } : bag(k);
   if (!def) return;
   E.derive(def, data);
-  if (!act) E.preset(db, def, data);
+  const own = !act || mineT(c)?.kind === 'revise';
+  if (!act) E.preset(db, def, data); else if (own) E.fix(db, def, data, c.by);
+  document.querySelectorAll(`[data-form="${k}"] [data-ro]`).forEach(x => { x.innerHTML = show(by(def.fields, x.dataset.ro), data[x.dataset.ro]); });
   const { shown } = E.visible(def, data);
   if (id === def.scenes?.field) return render();
   const ids = E.presetIds(def);
@@ -71,7 +73,7 @@ function refresh(k, id) {
   }
   if ($('nxbox')) {
     $('nxbox').innerHTML = act
-      ? nextBox({ caseId: c.id, taskId: mineT(c).id, data: ui.act.data })
+      ? actBox(c, mineT(c))
       : page() === 'new'
       ? nextBox({ form: k.slice(5), user: ui.me, data })
       : '';
@@ -185,7 +187,7 @@ document.addEventListener('input', e => {
     ui.cs = null;
     $('hits').innerHTML = hits(found());
   } else if (d.bizf) {
-    askBiz(d.bizf, { stage: d.stage, unit: v });
+    askBiz(d.bizf, 'lv' in d ? { stage: d.stage, level: v } : { stage: d.stage, unit: v });
   } else if (d.win) {
     const w = db.users.find(x => x.unit === d.win && x.window);
     const n = w ? db.cases.flatMap(c => c.tasks).filter(t => t.status === 'open' && t.user === w.id).length : 0;
@@ -269,7 +271,7 @@ document.addEventListener('input', e => {
     o[d.p] = d.p === 'level' ? Number(v) : v;
     if (v === true) db.users.forEach(u => { if (u !== o && u.unit === o.unit) u[d.p] = false; });
     if (d.org === 'deps' && t.type === 'date') $('ds-' + o.id).textContent = depSay(o); else if (d.p !== 'name') render();
-  } else if (page() === 'forms' && ed() && ['scf', 'scn', 'so', 'sp', 'spa', 'sfl'].some(k => k in d)) {
+  } else if (page() === 'forms' && ed() && ['scf', 'scn', 'so', 'sl', 'sp', 'spa', 'sfl'].some(k => k in d)) {
     const t0 = last === t.id && typing ? ed() : touch();
     const sc = 'scf' in d ? null : curScene(t0);
     const src = sc && t0.scenes.field ? by(t0.fields, t0.scenes.field) : null;
@@ -288,6 +290,10 @@ document.addEventListener('input', e => {
       const f = by(t0.fields, v);
       if (f) (sc.preset ||= {})[v] = f.type === 'units' ? [] : '';
       render();
+    } else if (d.sl) {
+      sc.lock = (sc.lock || []).filter(x => x !== d.sl);
+      if (v) sc.lock.push(d.sl);
+      if (!sc.lock.length) delete sc.lock;
     } else if (d.sp) {
       sc.preset[d.sp] = v;
     } else if ('sfl' in d) {
@@ -312,7 +318,7 @@ document.addEventListener('input', e => {
   } else if (ui.sel && (d.p || d.dm != null || d.ho != null || 'df' in d) && ed()) {
     const o = by(list(last === t.id && typing ? ed() : touch()), ui.sel);
     if ('df' in d) {
-      if (v) o.derive = { field: v, map: {} }; else delete o.derive;
+      if (v) o.derive = { field: v, map: {} }; else { delete o.derive; delete o.soft; }
     } else if (d.ho != null) {
       o.hosts ||= {};
       if (v) o.hosts[d.ho] = v; else delete o.hosts[d.ho];

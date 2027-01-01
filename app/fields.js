@@ -83,6 +83,7 @@ const sceneName = (def, data) => data[def.scenes?.field] || '';
 
 function preHtml(def, data, id) {
   if (!E.sceneOf(def, data)) return '';
+  if (E.fixed(def, by(def.fields, id), data)) return '依規定帶入，不能修改';
   const s = E.sample(db, def, data, id);
   if (E.isEmpty(s)) return '';
   return E.eq(s, data[id])
@@ -146,19 +147,25 @@ function block(f, data, k, shown, def, at) {
   const plain = ['text', 'textarea', 'number', 'date', 'unit', 'units', 'users'].includes(f.type)
     || (f.type === 'select' && !segs(f));
   const e = bad.find(b => b.id === f.id && k === bad.k);
+  const fx = at === 'submit' && def && E.fixed(def, f, data);
   return `<div class="f${cls}${e ? ' bad' : ''}" data-box="${f.id}"${hide}>` +
-    `<${plain ? `label for="${k}-${f.id}"` : 'div class="l"'}>${esc(f.label)}` +
+    `<${plain && !fx ? `label for="${k}-${f.id}"` : 'div class="l"'}>${esc(f.label)}` +
     `${
       f.required || (f.type === 'file' && at === 'submit' && def && E.docsOf(def, data).length)
         ? ''
         : ' <span class="o">可不填</span>'
     }` +
-    `</${plain ? 'label' : 'div'}>${at === 'submit' ? phrases(f, data, k, def) : ''}` +
+    `</${plain && !fx ? 'label' : 'div'}>${at === 'submit' && !fx ? phrases(f, data, k, def) : ''}` +
     `${f.type === 'file' && at === 'submit' && def?.scenes ? slotsOf(def, data, f, k) : ''}` +
-    `${f.type === 'file' && k === 'act' && at === 'submit' ? '' : control(f, data[f.id], k)}` +
+    `${f.type === 'file' && k === 'act' && at === 'submit' ? '' : fx ? `<div class="ro" data-ro="${f.id}">${show(f, data[f.id])}</div>` : control(f, data[f.id], k)}` +
     `${
       at === 'submit' && def && E.presetIds(def).includes(f.id)
         ? `<div class="pre" data-pre="${f.id}">${preHtml(def, data, f.id)}</div>`
+        : ''
+    }` +
+    `${
+      at === 'submit' && f.soft && f.derive?.field && !E.isEmpty(f.derive.map?.[data[f.derive.field]])
+        ? '<small>系統先帶入建議，可以修改</small>'
         : ''
     }` +
     `${def?.letter ? `<div class="tip" data-tip="${f.id}">${esc(E.tips(def, data)[f.id])}</div>` : ''}` +

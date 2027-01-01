@@ -253,6 +253,7 @@ const A = {
     ui.act.nx = d.v;
     if (d.v !== '*') delete ui.act.nxto; else setTimeout(() => $('nxwho')?.focus({ preventScroll: true }));
   },
+  again2: d => { ui.act.again = d.v; delete ui.act.nx; },
   mode: d => {
     ui.act.mode = d.m;
     delete ui.act.to;
@@ -287,6 +288,7 @@ const A = {
         to: d.t === 'back' ? a.to || 'applicant' : a.to,
         next: d.dec || !['approve', 'revise'].includes(d.t) ? undefined : nextOf(),
         decide: d.dec,
+        again: a.again,
         sendTo: $('dlgto')?.value || d.to
       });
     } catch (x) {
@@ -437,7 +439,7 @@ const A = {
   bizoff: d => askBiz(d.id, { off: !!d.v }),
   bizok: d => {
     closeDlg();
-    setDb(E.setBiz(db, d.id, ui.me, 'stage' in d ? { stage: d.stage, unit: d.unit } : { off: !!d.off }));
+    setDb(E.setBiz(db, d.id, ui.me, 'level' in d ? { stage: d.stage, level: d.level } : 'stage' in d ? { stage: d.stage, unit: d.unit } : { off: !!d.off }));
     toast('已更新，之後送出的公文適用');
   },
   wdask: () => {
@@ -658,7 +660,11 @@ const A = {
     ui.sc = 0;
     toast('已刪除，按「復原」可以取回');
   },
-  spdel: d => { delete curScene(touch()).preset[d.id]; },
+  spdel: d => {
+    const s = curScene(touch());
+    delete s.preset[d.id];
+    if (s.lock) s.lock = s.lock.filter(x => x !== d.id);
+  },
   sync: () => {
     const n = E.syncGroup(db, ed(), () => mk('a'));
     toast(`已套用到 ${n} 張表單，請到「發布公文」發布`);

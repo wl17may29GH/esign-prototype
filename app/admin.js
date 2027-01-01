@@ -175,6 +175,8 @@ const depSay = p => {
 };
 
 /* 業管單位：每張表單各自指定，改了直接發布 */
+const levelsOf = s => db.levels.map((n, i) => [i + 1, n]).filter(([k]) => (k >= 2 && k < db.levels.length) || k === Number(s.level));
+
 V.biz = () => {
   const l = db.forms.filter(f => E.published(f) && !f.off);
   const need = l.filter(f => E.bizOf(db, f).length && f.cat !== E.GENERAL);
@@ -184,19 +186,26 @@ V.biz = () => {
   const rows = f => E.bizOf(db, f)
     .map(s => {
       const u = f.biz?.units?.[s.id] || (s.from === 'field' ? '' : s.unit), st = E.state(db, f);
-      return `<tr><td><b>${esc(f.name)}</b><small style="display:block">${esc(f.cat || '其他')}</small></td><td>` +
-        `${esc(by(E.published(f).flow, s.id)?.name || s.name)}</td><td>` +
+      return `<tr><td data-l="表單"><span><b>${esc(f.name)}</b><small style="display:block">${esc(f.cat || '其他')}</small></span></td><td data-l="關卡">` +
+        `${esc(by(E.published(f).flow, s.id)?.name || s.name)}</td><td data-l="業管單位">` +
         `<select id="bz-${f.id}-${s.id}" data-bizf="${f.id}" data-stage="${s.id}" aria-label="${esc(f.name)}，${esc(s.name)}的業管單位"${
           st === 'live' ? '' : ' disabled'
         }>` +
         `${opt(units(), u, s.from === 'field' ? '由申請人選擇' : null)}</select>` +
-        `${st === 'live' ? '' : '<small>有其他尚未發布的修改，請先由公文表單維護單位發布</small>'}</td></tr>`;
+        `${st === 'live' ? '' : '<small>有其他尚未發布的修改，請先由公文表單維護單位發布</small>'}</td><td data-l="核到哪一級">` +
+        `${
+          E.bizLevel(s)
+            ? `<select id="bl-${f.id}-${s.id}" data-bizf="${f.id}" data-stage="${s.id}" data-lv aria-label="${esc(f.name)}，${esc(s.name)}核到哪一級"${
+                st === 'live' ? '' : ' disabled'
+              }>${opt(levelsOf(s), f.biz?.levels?.[s.id] || s.level)}</select>`
+            : '<small>依條件決定，在「設計流程」設定</small>'
+        }</td></tr>`;
     })
     .join('');
   const table = x =>
-    `<div class="scroll"><table><thead><tr><th>表單</th><th>關卡</th><th>業管單位</th></tr></thead><tbody>` +
+    `<div class="scroll"><table class="stack"><thead><tr><th>表單</th><th>關卡</th><th>業管單位</th><th>核到哪一級</th></tr></thead><tbody>` +
       `${x.map(rows).join('')}</tbody></table></div>`;
-  return `<h1>業管單位</h1><p>指定各表單由哪個單位負責審核。修改後立即生效，只影響之後送出的公文；進行中的公文照原設定走完。</p>\n` +
+  return `<h1>業管單位</h1><p>指定各表單由哪個單位負責審核、核到哪一級。修改後立即生效，只影響之後送出的公文；進行中的公文照原設定走完。</p>\n` +
     `<h2>表單</h2><p>換單位時，關卡名稱會一起改。表單說明和「由誰核決」選項裡的文字不會自動改，需要到「設計表單」調整。</p>` +
     `${table(need)}\n${
       none.length
@@ -240,6 +249,12 @@ function askBiz(id, c) {
   const s = 'stage' in c && by(E.bizOf(db, f), c.stage);
   const was = s && (f.biz?.units?.[s.id] || (s.from === 'field' ? '' : s.unit));
   const n = u => unit(u)?.name || '由申請人選擇';
+  if ('level' in c) {
+    const lv = k => db.levels[k - 1] || '不限';
+    return openDlg(`<h2 id="dlgh">要調整核到哪一級嗎？</h2><p>「${esc(f.name)}」的${esc(s.name)}，由${esc(lv(f.biz?.levels?.[s.id] || s.level))}` +
+      `改為核到${esc(lv(c.level))}。之後送出的公文適用。</p><div class="row">` +
+      `${btn('bizok', '確定', { id, stage: c.stage, level: c.level }, 'go')}${btn('nodlg', '取消', {}, 'link')}</div>`);
+  }
   openDlg(`<h2 id="dlgh">${s ? '要更換業管單位嗎？' : c.off ? '要隱藏業管功能嗎？' : '要顯示業管功能嗎？'}</h2>` +
     `<p>「${esc(f.name)}」${
       s
