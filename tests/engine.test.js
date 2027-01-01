@@ -104,7 +104,9 @@
       for (const u of r.db.users) if (u.id !== 'u1') { let e; try { E.copy(r.db, r.id, u.id); } catch (x) { e = x; } assert(e, `${u.name} 竟然可以複製`); }
       const d = E.copy(r.db, r.id, 'u1'); assert(d.a1 === c.data.a1, '主旨沒有帶入'); assert(!('k3' in d) && !('a9' in d), '不該帶入機密程度或附件');
     });
-    test('申請人可以撤回', () => { const r = start(), x = E.withdraw(r.db, r.id, 'u1'); assert(by(x.db.cases, x.id).status === 'withdrawn', '沒有撤回'); });
+    test('撤案：停止簽核、離開待辦，紀錄與編號保留', () => { const r = start(), t = open(r), c0 = by(r.db.cases, r.id), x = E.withdraw(r.db, r.id, 'u1', '改辦其他案'), c = by(x.db.cases, x.id); assert(c && c.status === 'withdrawn' && c.no === c0.no, '公文或編號不見了'); assert(c.log.length === c0.log.length + 1 && c.log.at(-1).text === '改辦其他案', '歷程沒有保留'); assert(x.db.users.every(u => !E.taskOf(x.db, c, u.id)), '還在待辦'); assert(E.canView(x.db, c, 'u1') && E.canView(x.db, c, t.user), '不能查閱'); assert(x.db.notes.some(n => n.case === c.id && n.user === t.user), '沒有通知處理中的人'); });
+    test('撤案：會簽途中或被退回時也可以，不再催辦', () => { let r = start(), t = open(r); r = E.act(r.db, r.id, t.id, t.user, { type: 'back', comment: '請修正' }); const x = E.withdraw(r.db, r.id, 'u1'), c = by(x.db.cases, x.id); assert(!c.tasks.some(t => ['open', 'waiting'].includes(t.status)), '還有待處理的工作'); const n = c.log.length; x.db.now = Date.now() + 30 * 864e5; E.remind(x.db); assert(c.log.length === n, '撤案後還在催辦'); });
+    test('撤案：別人不行，核准或撤案後也不行', () => { const no = (db, id, u) => { try { E.withdraw(db, id, u); } catch { return true; } }; const r = start(), t = open(r); assert(no(r.db, r.id, t.user), '別人可以撤案'); const x = E.withdraw(r.db, r.id, 'u1'); assert(no(x.db, x.id, 'u1'), '可以重複撤案'); let y = null; try { E.act(x.db, x.id, t.id, t.user, { type: 'approve' }); } catch { y = 1; } assert(y, '撤案後還能簽'); const d = r.db.cases.find(c => c.status === 'done'); if (d) assert(no(r.db, d.id, d.by), '核准後還能撤案'); });
   }
   const bad = results.filter(r => !r.ok);
   window.testResults = { total: results.length, failed: bad };

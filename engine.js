@@ -202,7 +202,7 @@
   }
 
   /* 全校共用一組編號，送出時取號；每月從 1 起算（使用者 2026-12-30 決定）。個別公文可另訂格式，空白就用共用格式。
-     撤回的編號保留在原公文，不再給別人用；退回後重送沿用原編號 */
+     撤案的編號保留在原公文，不再給別人用；退回後重送沿用原編號 */
   const NUM = 'CGUOD{roc}{mm}{seq5}';
   /* 流水號：數字用完後，從第一碼起逐碼換成英文字母（排除容易看錯的 I、O），總長不變。
      5 碼時：00001–99999、A0001–Z9999、AA001–ZZ999、AAA01–ZZZ99、AAAA1–ZZZZ9、AAAAA–ZZZZZ */
@@ -528,10 +528,13 @@
     for (const f of def.fields) if (editable(f, 'submit') && f.type !== 'file' && !isSecret(f) && f.id in c.data) data[f.id] = structuredClone(c.data[f.id]);
     return data;
   }
-  function withdraw(db0, caseId, userId) {
+  /* 撤案：公文、編號和歷程都留著，只是不再等任何人處理；正在處理的人會收到通知，仍可查閱 */
+  function withdraw(db0, caseId, userId, reason) {
     const db = structuredClone(db0), c = by(db.cases, caseId);
-    if (c.by !== userId || !['running', 'returned'].includes(c.status)) fail('只有申請人可以撤回未結案的案件');
-    cancelOpen(c); c.status = 'withdrawn'; delete c.undo; log(db, c, { type: 'withdraw', user: userId });
+    if (c.by !== userId || !['running', 'returned'].includes(c.status)) fail('只有申請人可以撤案，而且公文還沒有核准');
+    const at = db.now || Date.now(), told = [...new Set(c.tasks.filter(t => t.status === 'open').flatMap(t => [t.user, t.ent, t.proxy]))].filter(u => u && u !== userId);
+    c.viewers = [...new Set([...(c.viewers || []), ...told])]; told.forEach(u => db.notes.push({ user: u, case: c.id, at, text: '申請人已撤案' }));
+    cancelOpen(c); c.queue = []; c.status = 'withdrawn'; delete c.undo; log(db, c, { type: 'withdraw', user: userId, text: String(reason || '').trim() });
     return { db, id: c.id };
   }
 
