@@ -65,7 +65,7 @@ input,select,textarea{font-size:max(16px,1rem)}
 .fs{margin-top:1.25rem;display:flex;gap:6px;align-items:center;padding:0 4px}.fs button{flex:1;padding:4px 8px;min-width:44px;white-space:nowrap}.fs select{flex:2 0 5.6rem!important;width:auto!important;padding:4px 6px!important}
 h1,h2,h3,b,p,small,a,button,label,summary{overflow-wrap:anywhere}
 :root[data-w~=short]{.act{position:static}.studio.sel .panel{max-height:70vh}#side{position:static;height:auto;min-height:100vh}}
-:root[data-w~=s]{#side{min-height:0}#side .fs{flex:none;padding:0;margin:0}.state{align-items:start}}
+:root[data-w~=s]{#side{min-height:0}.state{align-items:start}}
 :root[data-w~=xs]{#side{flex-wrap:wrap}#side .who{flex:1 1 8rem}.row .push{margin-left:0}.cards{grid-template-columns:minmax(0,1fr)}.canvas .paper{grid-template-columns:minmax(0,1fr)}.box{padding:1rem}.slot{grid-template-columns:minmax(0,1fr)}.slot .drop{grid-column:1;grid-row:auto}
 table.stack,table.stack tbody,table.stack tr,table.stack td{display:block;width:100%}table.stack tr:has(th){display:none}table.stack tr{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:10px}table.stack td{border:0;padding:4px 0}table.stack td[data-l]::before{content:attr(data-l);display:block;font-size:.875rem;color:var(--mute)}table.stack td:empty{display:none}}
 @media print{:root{font-size:16px!important}.sheet{zoom:1!important}}
@@ -85,9 +85,9 @@ table.stack td input:not([type=checkbox]){min-width:5rem}
 .advs{border:2px solid var(--ink);border-radius:0.75rem;padding:0.75rem 1rem;margin:0 0 1.5rem}.advs h2{margin:0 0 0.375rem}.advs p{max-width:none;margin:0.5rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.advs small{display:block}
 .mail{border:1px solid var(--line);border-radius:0.75rem;overflow:hidden;max-width:602px}.mail>p{padding:0.875rem 1rem;margin:0;border-bottom:1px solid var(--line);font-weight:700}
 .list .c1>small{margin-top:0.3125rem}.list .c1 .ret,.list .c1 .adv{margin-bottom:2px}
-.thm{display:flex;margin:6px 4px 0}.thm button{flex:1;min-width:0;padding:4px;white-space:nowrap;border-radius:0;margin-left:-1px;color:var(--mute);position:relative}.thm button:first-child{border-radius:0.625rem 0 0 0.625rem;margin-left:0}.thm button:last-child{border-radius:0 0.625rem 0.625rem 0}.thm button[aria-pressed=true]{background:var(--line);color:var(--ink);font-weight:700;border-color:var(--mute);z-index:1}.thm button:focus-visible{z-index:2}:root[data-w~=s] .thm{margin:0;flex:0 0 auto}:root[data-w~=s] .thm button{padding:4px 0.625rem}
+.thm{display:flex;margin:6px 4px 0}.thm button{flex:1;min-width:0;padding:4px;white-space:nowrap;border-radius:0;margin-left:-1px;color:var(--mute);position:relative}.thm button:first-child{border-radius:0.625rem 0 0 0.625rem;margin-left:0}.thm button:last-child{border-radius:0 0.625rem 0.625rem 0}.thm button[aria-pressed=true]{background:var(--line);color:var(--ink);font-weight:700;border-color:var(--mute);z-index:1}.thm button:focus-visible{z-index:2}
 ::placeholder{color:var(--mute);opacity:1}
-:root[data-w~=s]{#side{flex-wrap:wrap;gap:6px}#side .brand{flex:1 0 100%}#side .fs{display:contents}#side .fs button{flex:0 0 auto}#side .thm{flex:1 1 9.5rem}#side .who{flex:1 1 7.5rem;min-width:0}}
+:root[data-w~=s]{#side{flex-wrap:wrap;gap:6px}#side .brand{flex:1 0 100%}#side .who{flex:1 1 7.5rem;min-width:0}}
 #tabs .n{margin-left:4px}
 /* 標準橘識別線：名稱旁、目前頁面、收起後的選單按鈕 */
 #side .brand,#side a[aria-current],#navon{position:relative}#side a[aria-current],#navon{overflow:hidden}
@@ -100,10 +100,16 @@ table.stack td input:not([type=checkbox]){min-width:5rem}
 /* 登入與首次簽署同意書 */
 :root[data-gate]{#side,#tabs{display:none!important}body{display:block}main{margin:auto;max-width:54rem;padding-top:clamp(1.5rem,6vh,4rem)}}
 .gate .brand{position:relative;padding-left:0.875rem;margin-bottom:1.75rem}.gate .brand::before{content:"";position:absolute;left:0;top:0.125rem;bottom:0.125rem;width:4px;background:var(--sun)}.gate .brand b{display:flex;align-items:center;gap:0.5rem;font-size:1.25rem;font-weight:800}.gate .brand i{font-style:normal;font-weight:700}.gate .brand small{display:block}
-.gate.lg{max-width:25rem;margin:auto}.gate.lg label{display:block;font-weight:700;margin-bottom:5px}.gate.lg .go{width:100%;margin:1rem 0}.gate .fs,.gate .thm{max-width:25rem;padding:0;margin-left:0;margin-right:0}
+.gate.lg{max-width:25rem;margin:auto}.gate.lg label{display:block;font-weight:700;margin-bottom:5px}.gate.lg .go{width:100%;margin:1rem 0}
 .cst p{max-width:none;margin:0 0 0.5rem;display:flex;gap:0.5rem}.cst p>span:not(:last-child){flex:none}.cst .lv1{padding-left:1rem;margin-top:0.75rem}.cst .lv2{padding-left:2rem}.cst .lv3{padding-left:3.25rem}.cst .hb{font-weight:700}.sg{margin-top:1.25rem}.sg .ck{font-weight:700}.sg p{margin:0.25rem 0 0.875rem}
 #side .acc{display:flex;gap:0.5rem;align-items:center;justify-content:space-between;color:var(--ink)}#side .acc b,#side .acc small{display:block;line-height:1.4}#side .acc button{flex:none;min-height:2.5rem;padding:0.25rem 0.75rem}
 :root[data-w~=xs]{.cst .lv1{padding-left:0}.cst .lv2{padding-left:0.75rem}.cst .lv3{padding-left:1.5rem}}
-:root[data-w~=s]{#side .who{display:contents}#side .who select{flex:1 1 7.5rem;width:auto}#side .acc{order:1;flex:1 1 12rem}#side .who .link{order:1;font-size:0.875rem}}
+:root[data-w~=s]{#side .who{display:contents}#side .who select{flex:1 1 7.5rem;width:auto}#side .acc{flex:1 1 12rem}}
 /* 存檔或升級失敗的提醒 */
 #warn:empty{display:none}#warn{grid-column:1/-1;position:sticky;top:0;z-index:15;display:flex;flex-wrap:wrap;gap:0.5rem 1rem;align-items:center;padding:0.625rem 1rem;background:light-dark(#fde9e7,#43201d);border-bottom:2px solid var(--red)}#warn p{margin:0;flex:1 1 18rem;max-width:none}body:has(#warn:not(:empty)){grid-template-rows:auto 1fr}@media print{#warn{display:none!important}}
+/* 同意書全文在視窗內捲動，簽署區不必捲動整頁就看得到 */
+.gate .brand{margin-bottom:1.25rem}.cstx{height:clamp(13rem,calc(100vh - 32rem),36rem);overflow-y:auto;border:1px solid var(--field);border-radius:0.75rem;padding:1rem 1.25rem;scrollbar-gutter:stable}:root[data-gate=consent] main{padding-top:1.5rem;padding-bottom:1.5rem}
+/* 個人設定 */
+.self{max-width:44rem}.self h3{margin:1.25rem 0 0.375rem}.self .l{font-weight:700;margin:0.875rem 0 5px}.self .fs,.self .thm{margin:0;padding:0;max-width:26rem}.self .fs button,.self .thm button{min-height:2.75rem}.self textarea{margin-top:0.5rem;min-height:9rem}.self .row{margin-top:0.75rem}.self .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.875rem;margin-top:0.75rem}.self .box label.mute:not(.checks label){font-weight:400}.self #deperr{margin:0.5rem 0 0}.self #deperr:empty{display:none}
+.deps{list-style:none;margin:0;padding:0}.deps li{display:flex;gap:0.75rem;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:0.5rem 0}.deps small{display:block}
+.deps button{flex:none;white-space:nowrap}:root[data-w~=xs] .self .two{grid-template-columns:minmax(0,1fr)}

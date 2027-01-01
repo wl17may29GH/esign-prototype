@@ -489,6 +489,7 @@ const A = {
   },
   phsave: () => {
     (db.phr ||= {})[ui.me] = [...new Set($('phl').value.split('\n').map(x => x.replace(/\s+$/, '').trim()).filter(Boolean))];
+    delete ui.act.phr;
     closeDlg();
     toast('已儲存常用語');
   },
@@ -750,6 +751,19 @@ const A = {
     const t = Date.now();
     db.deps.unshift({ id: mk('d'), user: '', to: '', from: E.iso(t), until: E.iso(t + 6 * 864e5) });
   },
+  mydepadd: () => {
+    const a = ui.act;
+    delete a.deperr;
+    try {
+      setDb(E.addDep(db, ui.me, { to: a.depto, from: $('depfrom').value, until: $('depuntil').value }));
+    } catch (x) {
+      a.deperr = x.message;
+      return;
+    }
+    for (const k of ['depto', 'depfrom', 'depuntil']) delete a[k];
+    toast('已指定代理人');
+  },
+  mydepend: d => { setDb(E.endDep(db, ui.me, d.id)); toast('已結束代理'); },
   depdel: d => { db.deps = db.deps.filter(x => x.id !== d.id); },
   unitadd: () => { db.units.unshift({ id: mk('n'), name: '新單位', parent: '' }); },
   useradd: () => { db.users.unshift({ id: mk('u'), name: '新人員', unit: '', level: 1 }); },

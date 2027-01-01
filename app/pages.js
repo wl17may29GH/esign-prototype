@@ -247,3 +247,31 @@ V.new = () => {
     }` +
     `<h2>會經過這些人</h2><div id="plan">${route(f.id, d)}</div></aside></div>`;
 };
+
+/* 個人設定：只影響自己的帳號。代理人也可由系統維護單位在「單位與人員」設定 */
+V.self = () => {
+  const today = E.iso(Date.now()), a = ui.act, r = E.consentOf(db, ui.me);
+  const row = (d, name, x = '') =>
+    `<li><div><b>${esc(name)}</b><small>${d.from === d.until ? esc(d.from) : `${esc(d.from)} 到 ${esc(d.until)}`}` +
+      `，${depSay(d)}${d.manual ? '，臨時委託' : ''}</small></div>${x}</li>`;
+  const mineD = db.deps.filter(d => d.user === ui.me && d.to && d.until >= today);
+  const forMe = db.deps.filter(d => d.to === ui.me && d.user && d.until >= today);
+  return `<h1>個人設定</h1><p>只影響你自己的帳號。</p><div class="self">` +
+    `<section class="box"><h2>顯示</h2><p class="mute">登入後才會套用。</p>${prefs()}</section>` +
+    `<section class="box"><h2>常用簽核用語</h2><label for="phl" class="mute">一行一句，簽核時點一下就能帶入意見欄。只有你自己看得到。</label>` +
+    `<textarea id="phl" data-act="phr">${esc(a.phr ?? myPhr().join('\n'))}</textarea><div class="row">${btn('phsave', '儲存用語', {}, 'go')}</div></section>` +
+    `<section class="box"><h2>代理人</h2><p class="mute">期間內，代理人會收到你的公文並可代簽，你仍可自己處理。代理人不能代簽自己送出的公文。</p>` +
+    (mineD.length
+      ? `<ul class="deps">${mineD.map(d => row(d, uname(d.to), btn('mydepend', '結束', { id: d.id }, '', `aria-label="結束${esc(uname(d.to))}的代理"`))).join('')}</ul>`
+      : '<p>目前沒有指定代理人。</p>') +
+    `<h3>指定代理人</h3>${pick('depto', people(db.users.filter(u => u.id !== ui.me)), a.depto, { t: 'depto', one: 1 }, '輸入姓名、職稱或單位')}` +
+    `<div class="two"><div><label for="depfrom">開始日</label>` +
+    `<input type="date" id="depfrom" data-act="depfrom" min="${today}" value="${esc(a.depfrom ?? today)}"></div>` +
+    `<div><label for="depuntil">結束日</label>` +
+    `<input type="date" id="depuntil" data-act="depuntil" min="${today}" value="${esc(a.depuntil ?? '')}"></div></div>` +
+    `<p class="red" id="deperr" role="alert">${esc(a.deperr || '')}</p><div class="row">${btn('mydepadd', '新增代理', {}, 'go')}</div>` +
+    (forMe.length ? `<h3>你目前代理的人</h3><ul class="deps">${forMe.map(d => row(d, uname(d.user))).join('')}</ul>` : '') +
+    `</section>` +
+    `<section class="box"><h2>我的同意書</h2><p>${esc(Consent.current.title)}<small style="display:block">${fullT(r.at)} 簽署，${esc(r.ver)} 版</small></p>` +
+    `<div class="row">${btn('cview', '查閱同意書', { u: ui.me })}</div></section></div>`;
+};

@@ -343,7 +343,7 @@ function sceneTab(t) {
   const os = src ? src.options || [] : ['*'];
   const i = Math.min(ui.sc || 0, os.length - 1);
   const o = os[i];
-  const s = x.items?.[o] || {};
+  const s = x?.items?.[o] || {};
   const fs = t.fields.filter(f => f.id !== src?.id && f.type !== 'heading' && f.type !== 'note');
   const can = fs.filter(f => ['text', 'textarea', 'select', 'units'].includes(f.type) && !f.derive?.field);
   const has = can.filter(f => f.id in (s.preset || {}));

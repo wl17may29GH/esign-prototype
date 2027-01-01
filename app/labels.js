@@ -43,6 +43,7 @@ const NAV = {
   todo: '輪到我',
   new: '開新公文',
   track: '追蹤與查閱',
+  self: '個人設定',
   forms: '設計表單',
   flows: '設計流程',
   publish: '發布公文',

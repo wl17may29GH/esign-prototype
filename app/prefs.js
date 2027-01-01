@@ -5,33 +5,22 @@ const SIZES = [11, 12, 13, 14, 15, 16, 18, 20];
 const SKEY = 'esign-pt' + BOX;
 const NKEY = 'esign-nav' + BOX;
 const TKEY = 'esign-theme' + BOX;
-const THEMES = [['', '跟隨', '跟隨裝置的深淺色設定'], ['light', '淺色', '淺色'], ['dark', '深色', '深色']];
+const THEMES = [['', '跟隨裝置', '跟隨裝置的深淺色設定'], ['light', '淺色', '淺色'], ['dark', '深色', '深色']];
 
-/* 外觀：沒有選擇時跟著裝置的深淺色 */
-let theme = '';
+/* 外觀沒有選擇時跟著裝置的深淺色。字體和外觀跟著帳號；還沒設定過的帳號，沿用這個瀏覽器上次的選擇 */
+let pt = 14, theme = '', navOff = false, size = pt * 4 / 3;
 
-try {
-  const v = localStorage.getItem(TKEY);
-  if (v === 'light' || v === 'dark') theme = v;
-} catch {}
+try { navOff = localStorage.getItem(NKEY) === '1'; } catch {}
 
-const setTheme = v => {
-  theme = v;
-  const r = document.documentElement;
-  if (v) r.dataset.theme = v; else delete r.dataset.theme;
-  try { if (v) localStorage.setItem(TKEY, v); else localStorage.removeItem(TKEY); } catch {}
-};
-
-setTheme(theme);
-let pt = 14, navOff = false;
-
-try {
-  const n = Number(localStorage.getItem(SKEY));
-  if (SIZES.includes(n)) pt = n;
-  navOff = localStorage.getItem(NKEY) === '1';
-} catch {}
-
-let size = pt * 4 / 3;
+function lastPrefs() {
+  const p = { pt: 14, theme: '' };
+  try {
+    const n = Number(localStorage.getItem(SKEY)), v = localStorage.getItem(TKEY);
+    if (SIZES.includes(n)) p.pt = n;
+    if (v === 'light' || v === 'dark') p.theme = v;
+  } catch {}
+  return p;
+}
 
 function fit() {
   const r = document.documentElement;
@@ -44,21 +33,37 @@ function fit() {
   return was !== r.dataset.w;
 }
 
-const setSize = n => {
-  pt = SIZES.includes(Number(n)) ? Number(n) : 14;
+/* 登入前（on 為 false）一律用預設的字體大小和外觀 */
+function applyPrefs(on) {
+  const p = on ? { ...lastPrefs(), ...ui.prefs?.[ui.me] } : { pt: 14, theme: '' };
+  const r = document.documentElement;
+  pt = p.pt;
+  theme = p.theme;
   size = pt * 4 / 3;
-  try { localStorage.setItem(SKEY, pt); } catch {}
+  if (theme) r.dataset.theme = theme; else delete r.dataset.theme;
   fit();
-};
+}
 
-fit();
+function setPref(o) {
+  (ui.prefs ||= {})[ui.me] = { ...ui.prefs[ui.me], ...o };
+  try {
+    if (o.pt) localStorage.setItem(SKEY, o.pt);
+    if (o.theme) localStorage.setItem(TKEY, o.theme); else if (o.theme === '') localStorage.removeItem(TKEY);
+  } catch {}
+  applyPrefs(true);
+}
 
-/* 字體大小與外觀的按鈕，選單和登入頁共用 */
+const setTheme = v => setPref({ theme: v });
+const setSize = n => setPref({ pt: SIZES.includes(Number(n)) ? Number(n) : 14 });
+
+applyPrefs(!!ui.on);
+
+/* 個人設定頁的字體大小與背景顏色 */
 const prefs = () =>
-  `<div class="fs" role="group" aria-label="字體大小">` +
+  `<div class="l" id="fsl">字體大小</div><div class="fs" role="group" aria-labelledby="fsl">` +
     `${btn('size', 'A−', { d: -1 }, '', `aria-label="縮小字體"${pt === SIZES[0] ? ' disabled' : ''}`)}` +
     `<select id="fsz" aria-label="字體大小">${opt(SIZES.map(n => [n, n === 14 ? '14 號 預設' : `${n} 號`]), pt)}</select>` +
     `${btn('size', 'A＋', { d: 1 }, '', `aria-label="放大字體"${pt === SIZES.at(-1) ? ' disabled' : ''}`)}</div>` +
-    `<div class="thm" role="group" aria-label="外觀">` +
+    `<div class="l" id="thl">背景顏色</div><div class="thm" role="group" aria-labelledby="thl">` +
     THEMES.map(([k, n, full]) => btn('theme', n, { t: k }, '', `id="thm-${k || 'auto'}" title="${full}" aria-label="${full}" aria-pressed="${theme === k}"`)).join('') +
     `</div>`;

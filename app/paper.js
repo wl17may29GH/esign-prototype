@@ -155,7 +155,7 @@ const yes = (c, t, data) => {
 const who1 = o =>
   o.user
     ? `${esc(uname(o.user))}` +
-        `${(r => r.length ? `<small>${esc(r.join('、'))}</small>` : '')(o.roles.filter(x => x !== uname(o.user)))}`
+        `${(r => r.length ? `<small>${esc(r.join('、'))}</small>` : '')([...o.roles.filter(x => x !== uname(o.user)), ...(o.raise ? ['改呈核決'] : [])])}`
     : o.end
     ? '全案核決，結案'
     : o.back
@@ -185,9 +185,10 @@ function nextBox(o) {
               '輸入姓名、職稱或單位'
             )}` +
             `<small>指定的人簽完後，仍會接著送應簽的主管</small>`
-        : on?.skip?.length
-        ? `<small class="red">會略過${esc(on.skip.map(uname).join('、'))}，並記入簽核紀錄</small>`
-        : ''
+        : (on?.raise
+            ? `<small>原定由${esc(on.raise.from)}核決，會改為${esc(on.raise.to)}核決並記入簽核紀錄，不必退回申請人</small>`
+            : '') +
+          (on?.skip?.length ? `<small class="red">會略過${esc(on.skip.map(uname).join('、'))}，並記入簽核紀錄</small>` : '')
     }`;
 }
 

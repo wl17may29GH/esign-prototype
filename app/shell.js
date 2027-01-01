@@ -15,21 +15,22 @@ const GATE = {
       `<select id="lu">` +
       `${g.map(([n, l]) => `<optgroup label="${esc(n)}">${opt(l.map(u => [u.id, u.name]), on)}</optgroup>`).join('')}</select>` +
       `${btn('login', '登入', {}, 'go')}` +
-      `<p class="mute">這是測試版，不需要密碼，請勿輸入校內帳號或個資。正式版會改用校內單一登入。</p>${prefs()}</section>`;
+      `<p class="mute">這是測試版，不需要密碼，請勿輸入校內帳號或個資。正式版會改用校內單一登入。</p></section>`;
   },
   consent: () => {
     const u = me(), old = E.consentOf(db, ui.me);
     return `<section class="gate"><div class="brand"><b>CGU AGE <i class="tag">測試版</i></b><small>長庚大學電子簽核系統</small>` +
       `</div><p>` +
       `${esc(u.name)}，${old ? '同意書已改版，請重新閱讀並簽署。' : '第一次使用前，請先閱讀並簽署同意書。每個帳號只需簽一次。'}` +
-      `</p><div class="sheet"><h1>${esc(Consent.current.title)}</h1>${Consent.html(Consent.current)}</div>\n` +
+      `</p><h1>${esc(Consent.current.title)}</h1><p class="mute">請在下方視窗內上下捲動，閱讀全文。</p>` +
+      `<div class="cstx" id="cstx" tabindex="0" role="region" aria-label="${esc(Consent.current.title)}全文">${Consent.html(Consent.current)}</div>\n` +
       `<div class="box sg"><label class="ck"><input type="checkbox" id="ck"${ui.ck ? ' checked' : ''}` +
       `${ui.ckerr ? ' aria-invalid="true" aria-describedby="cke"' : ''}><span>我已閱讀、瞭解並同意以上內容</span></label>` +
       `${ui.ckerr ? '<p class="red" id="cke" role="alert">請先勾選同意，才能簽署。</p>' : ''}` +
       `<p class="mute">簽署人：${esc(u.name)}，${esc(unit(u.unit)?.name || '未指定單位')}。系統會記錄帳號、時間和同意書全文。</p>` +
       `<div class="row">${btn('agree', '同意並簽署', {}, 'go')}${btn('logout', '不同意，登出')}</div>` +
       `<p class="mute" style="margin:0.875rem 0 0">測試版只示範流程，簽署沒有實際效力。資料只存在這個瀏覽器，換裝置會再出現；正式版同一帳號換裝置不必重簽。</p>` +
-      `</div>${prefs()}</section>`;
+      `</div></section>`;
   }
 };
 
@@ -52,15 +53,19 @@ function enter(id, stay) {
   if (!stay) history.replaceState(null, '', '#todo'); else if (history.state?.cs) history.replaceState(null, '');
 }
 
+let prefFor = null;
+
 function render() {
   E.remind(db);
-  const g = gate(), r = document.documentElement;
+  const g = gate(), r = document.documentElement, who = g ? '' : ui.me;
+  if (who !== prefFor) { prefFor = who; applyPrefs(!g); }
   if (g) r.dataset.gate = g; else delete r.dataset.gate;
   if (g) {
-    const f = document.activeElement?.id;
+    const f = document.activeElement?.id, y = $('cstx')?.scrollTop;
     closeDlg();
     $('side').innerHTML = $('tabs').innerHTML = '';
     $('main').innerHTML = GATE[g]();
+    if (y && $('cstx')) $('cstx').scrollTop = y;
     if (f) $(f)?.focus({ preventScroll: true });
     lastPage = page();
     save();
@@ -80,16 +85,16 @@ function render() {
   const a = (k, c = '') => `<a href="#${k}" class="${c}"${k === p ? ' aria-current="page"' : ''}>${NAV[k]}${badge(k)}</a>`;
   $('side').innerHTML = `<div class="brand"><b>CGU AGE <i class="tag">測試版</i></b><small>長庚大學電子簽核系統</small></div>` +
     `${btn('nav', '‹ 收起選單', { v: 1 }, 'link navx', 'id="navoff"')}${a('new', p === 'new' ? '' : 'new')}${a('todo')}` +
-    `${a('track')}${adm().length ? `<p>管理</p>${adm().map(k => a(k)).join('')}` : ''}${prefs()}<div class="who">` +
+    `${a('track')}${a('self')}${adm().length ? `<p>管理</p>${adm().map(k => a(k)).join('')}` : ''}<div class="who">` +
     `<div class="acc"><div><b>${esc(me().name)}</b><small>${esc(unit(me().unit)?.name || '未指定單位')}</small></div>` +
-    `${btn('logout', '登出')}</div>${btn('cview', '我的同意書', { u: ui.me }, 'link')}` +
+    `${btn('logout', '登出')}</div>` +
     `<select id="who" aria-label="切換示範身分">` +
     db.users.map(u =>
       `<option value="${u.id}"${u.id === ui.me ? ' selected' : ''}>${u.id === ui.me ? '切換示範身分' : esc(u.name)}</option>`).join('') +
     `</select></div>`;
-  $('tabs').innerHTML = ['todo', 'new', 'track', ...adm()].map(k =>
+  $('tabs').innerHTML = ['todo', 'new', 'track', 'self', ...adm()].map(k =>
     `<a href="#${k}"${k === p ? ' aria-current="page"' : ''}>` +
-      `${NAV[k].replace('公文', k === 'new' ? '公文' : '').replace('與查閱', '').replace('單位與', '')}${badge(k)}</a>`).join('');
+      `${NAV[k].replace('公文', k === 'new' ? '公文' : '').replace('與查閱', '').replace('單位與', '').replace('個人設定', '設定')}${badge(k)}</a>`).join('');
   $('main').innerHTML = `<div class="navbar noprint">` +
     btn(
       'nav',
