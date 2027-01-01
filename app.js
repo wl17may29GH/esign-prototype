@@ -94,7 +94,7 @@ const link = s => esc(s).replace(/https:\/\/[^\s<&]+/g, u => `<a href="${u}" tar
 const val = (f, v) => f.type === 'unit' ? unit(v)?.name || v : f.type === 'units' ? unames(v) : f.type === 'users' ? (v || []).map(uname).join('、') : Array.isArray(v) ? v.join('、') : f.type === 'number' && !E.isEmpty(v) ? Number(v).toLocaleString('zh-TW') : v;
 const show = (f, v) => f.type === 'table' ? `<div class="scroll"><table class="stack"><tr>${f.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${(v || []).map(r => `<tr>${f.columns.map((c, i) => `<td data-l="${esc(c)}">${esc(r[i])}</td>`).join('')}</tr>`).join('')}</table></div>` : esc(val(f, v));
 const segs = f => { const o = f.options || []; return f.type === 'select' && ((o.length <= 4 && o.every(x => x.length <= 10)) || (o.length <= 6 && o.every(x => x.length <= 6))); };
-const drop = (a, v, d) => `${[].concat(v || []).map((n, i) => `<div class="file">${esc(n)}${btn('filedel', '移除', { ...d, i }, 'link', `aria-label="移除 ${esc(n)}"`)}</div>`).join('')}<label class="drop"><input type="file" multiple ${a}>${E.isEmpty(v) ? '選擇檔案或拖到這裡' : '再加檔案'}<br><small>原型只記錄檔名，不會上傳</small></label>`;
+const drop = (a, v, d) => `${[].concat(v || []).map((n, i) => `<div class="file">${esc(n)}${btn('filedel', '移除', { ...d, i }, 'link', `aria-label="移除 ${esc(n)}"`)}</div>`).join('')}<label class="drop"><input type="file" multiple ${a}>${E.isEmpty(v) ? '選擇檔案或拖到這裡' : '再加檔案'}<br><small>檔案只存在這個瀏覽器，不會上傳</small></label>`;
 /* 情境要求的附件各有自己的位置 */
 const slotsOf = (def, data, f, k) => E.docField(def) !== f.id ? '' : E.docsOf(def, data).map((d, i) => { const l = data['need:' + f.id]?.[d.name] || []; return `<div class="slot${l.length ? ' got' : ''}"><div><b>${esc(d.name)}</b><span class="tag${d.must && !l.length ? ' hot' : ''}">${l.length ? '已附' : d.must ? '必附' : '視情況'}</span></div>${l.map((n, j) => `<div class="file">${esc(n)}${btn('filedel', '移除', { f: f.id, k, need: d.name, i: j }, 'link', `aria-label="移除 ${esc(n)}"`)}</div>`).join('')}<label class="drop"><input type="file" multiple id="${k}-${f.id}-n${i}" data-f="${f.id}" data-k="${k}" data-need="${esc(d.name)}" aria-label="${esc(d.name)}">${l.length ? '再加檔案' : '選擇檔案'}</label></div>`; }).join('');
 /* 範例文字帶入後可以直接改；改過的不會被取代 */
@@ -204,11 +204,13 @@ function paper(c) {
   const state = c.status === 'returned' ? (c.pulled ? `已收回，等${uname(c.by)}修改後重新送出` : `被${lastBack(c) ? uname(lastBack(c).user) : ''}退回，等${uname(c.by)}修正`) : c.status === 'done' ? `已核准（${when(c.log.at(-1).at)}）` : c.status === 'withdrawn' ? '已撤回' : t ? (t.user !== ui.me ? `你代理${uname(t.user)}。` : '') + (back2(c, t) ? (coBack(c, t).length ? `✕ 會簽退回：${unames(coBack(c, t))}。所有單位都已處理完，由你決定下一步` : '會簽或加簽已回覆，回到你這裡決定') : isRet(c, t) ? `✕ ${lastBack(c) ? uname(lastBack(c).user) : ''}退回到你這裡：${t.name}` : `輪到你：${t.name}`) : `目前在${holding(c)}，已等 ${ago(wait ? since(wait) : c.at)}`;
   return `<article>${btn('close', '返回', {}, 'back link')}<h1>${c.urgent ? URG + ' ' : ''}${esc(title(c))}</h1><p class="mute">${esc(uname(c.by))}於 ${when(c.at)} 送出，${esc(by(db.forms, c.form)?.name)}，${esc(c.no || '尚未編號')}</p>
   <div class="state${live ? '' : ' end'}${coBack(c, t).length || isRet(c, t) ? ' warn' : ''} row"><b>${esc(state)}</b><span class="push"></span>${E.canPull(c, ui.me) ? btn('pull', '收回修改', {}, '', 'title="下一位開啟前都可以收回"') : ''}${c.by === ui.me ? `${live ? btn('urgent', c.urgent ? '取消急件' : '設為急件', {}, 'link') : ''}${btn('again', '複製成新公文', { id: c.id }, 'link')}${live ? btn('withdraw', '撤回不辦', {}, 'link red') : ''}` : ''}${btn('prn', def.letter ? '放大公函或列印' : '列印版面', {}, 'link')}</div>
-  <div class="doc"><div>${c.status === 'returned' && t ? '' : `${def.letter ? `${letterBox('case', ' cap', c.id)}<details><summary>欄位明細</summary>` : ''}<dl>${body.map(f => `<div class="${f.wide || ['textarea', 'table'].includes(f.type) ? 'wide' : ''}"><dt>${esc(f.label)}</dt><dd>${show(f, c.data[f.id])}</dd></div>`).join('')}</dl>${def.letter ? '</details>' : ''}`}
-  ${files.length ? `<h2>附件</h2>${[...new Set(files.map(x => x.unit))].map(u => `<section class="files"><h3>${esc(unit(u)?.name || '未指定單位')}</h3><ul>${files.filter(x => x.unit === u).map(x => `<li>${esc(x.name)}<small>${x.doc ? esc(x.doc) + '，' : ''}${esc(uname(x.by))}，${when(x.at)}</small></li>`).join('')}</ul></section>`).join('')}` : ''}${rounds(c)}
+  ${packBox(c)}<div class="doc"><div>${c.status === 'returned' && t ? '' : `${def.letter ? `${letterBox('case', ' cap', c.id)}<details><summary>欄位明細</summary>` : ''}<dl>${body.map(f => `<div class="${f.wide || ['textarea', 'table'].includes(f.type) ? 'wide' : ''}"><dt>${esc(f.label)}</dt><dd>${show(f, c.data[f.id])}</dd></div>`).join('')}</dl>${def.letter ? '</details>' : ''}`}
+  ${files.length ? `<div class="hd"><h2>附件</h2>${files.some(x => x.fid) ? btn('dlall', `全部下載（${files.filter(x => x.fid).length} 個）`) : ''}</div>${[...new Set(files.map(x => x.unit))].map(u => `<section class="files"><h3>${esc(unit(u)?.name || '未指定單位')}</h3><ul>${files.filter(x => x.unit === u).map(x => `<li>${x.fid ? btn('dl', esc(x.name), { fid: x.fid, n: x.name }, 'link', `aria-label="下載 ${esc(x.name)}"`) : esc(x.name)}<small>${x.doc ? esc(x.doc) + '，' : ''}${esc(uname(x.by))}，${when(x.at)}${x.fid ? '' : '，只有檔名，沒有檔案'}</small></li>`).join('')}</ul></section>`).join('')}` : ''}${rounds(c)}
   ${says.length ? `<h2>大家的意見</h2>${says.map(l => `<p class="say">${esc(l.text)}<small>${esc(lname(l))}，${verb(l)}，${when(l.at)}</small></p>`).join('')}` : ''}${t ? decide(c, t, def) : ''}</div>
   <aside><h2>進度</h2>${progress(c)}<details><summary>完整紀錄</summary>${c.log.map(l => `<p class="mute" style="margin:0 0 6px">${when(l.at)} ${esc(l.user ? `${lname(l)}${verb(l)}` : l.type === 'skip' ? `略過「${l.name}」，${l.own ? ownSay(l) : '不符合啟用條件'}` : l.type === 'done' ? '結案' : `${l.name}：${l.text}`)}${l.changes?.length ? `，修改${esc(l.changes.join('、'))}` : ''}${l.void ? '（已收回）' : ''}</p>`).join('')}</details></aside></div></article>`;
 }
+/* 秘書室一次取得公文內容和附件，自行用 AI 預審 */
+const packBox = c => CasePack.canUse(db, c, ui.me) ? `<section class="box"><div class="hd"><h2>AI 預審用資料</h2>${btn('pack', '下載公文與附件')}</div><p class="mute" style="margin:0">一個 ZIP，內含公文內容、簽核意見和全部附件。機密公文交給 AI 前，請先確認符合規定。</p></section>` : '';
 const back2 = (c, t) => t.kind === 'recheck' || c.tasks.some(x => x.parent === t.id && ['done', 'returned'].includes(x.status));
 /* 每次會簽分開列出：誰發動、每個單位的結果與意見 */
 const rounds = c => (c.co || []).length ? `<h2>會簽</h2>${[...c.co].reverse().map(e => `<section class="round"><b>第 ${e.n} 次</b><small>${esc(uname(e.by))}發動，${when(e.at)}</small>${(n => n ? `<p style="margin:6px 0 0"><b class="ret">${n} 個單位退回</b></p>` : '')(e.units.filter(u => c.tasks.some(t => t.ev === e.n && t.unit === u && t.status === 'returned')).length)}${e.units.map(u => { const ts = c.tasks.filter(t => t.ev === e.n && t.unit === u), l = c.log.filter(l => l.ev === e.n && l.unit === u && l.user && l.text && !l.void), open = ts.find(t => ['open', 'waiting'].includes(t.status)), st = !ts.length ? (c.status === 'running' ? '依序等候' : '未送出') : open ? `處理中：${uname(open.user)}` : ts.some(t => t.status === 'returned') ? '✕ 退回' : ts.at(-1).status === 'cancelled' ? '已取消' : '已回覆'; return `<div class="cou"><span>${esc(unit(u)?.name || '已移除的單位')}</span><span class="${st === '✕ 退回' ? 'ret' : 'tag'}">${esc(st)}</span>${l.map(l => `<p>${esc(l.text)}<small>${esc(lname(l))}，${verb(l)}，${when(l.at)}</small></p>`).join('')}</div>`; }).join('')}</section>`).join('')}` : '';
@@ -394,7 +396,15 @@ function render() {
 const top0 = () => scrollTo(0, 0);
 function touch(t = ed()) { undo.push(JSON.stringify(t)); if (undo.length > 60) undo.shift(); ui.json = ''; return t; }
 const go = h => { if (location.hash.slice(1) === h) render(); else location.hash = h; };
-const done = (r, m) => { prev = { db: S.db, me: ui.me, cs: ui.cs, page: page() }; setDb(r.db); ui.act = {}; bad = []; toast(m, true); };
+/* 附件內容另外存放：選檔時先記下代號，送出後再寫進公文的附件清單 */
+const stageKey = (scope, doc, name) => [ui.me, scope, doc || '', name].join('|');
+function keep(list, scope, doc) { for (const f of list) { const id = Files.newId(); (ui.stage ||= {})[stageKey(scope, doc, f.name)] = id; Files.put(id, f).catch(() => { toast(`「${f.name}」沒有存進瀏覽器，之後無法下載`); }); } }
+function linkFiles(r) { const c = by(r.db.cases, r.id), old = by(db.cases, r.id), scope = old ? 'act:' + r.id : 'fill-' + c?.form; (c?.files || []).slice(old?.files?.length || 0).forEach(x => { const id = ui.stage?.[stageKey(scope, x.doc, x.name)]; if (id && !x.fid) x.fid = id; }); }
+const caseName = c => c.no || c.id;
+/* 依公文附件清單的順序取出檔案；拿不到的 blob 是空的 */
+const blobs = c => Promise.all(E.filesOf(db, c).map(async x => ({ ...x, blob: x.fid ? await Files.get(x.fid).catch(() => null) : null })));
+const viewing = () => { const c = by(db.cases, ui.cs); if (!c || !E.canView(db, c, ui.me)) throw Error('你沒有查閱這件公文的權限'); return c; };
+const done = (r, m) => { linkFiles(r); prev = { db: S.db, me: ui.me, cs: ui.cs, page: page() }; setDb(r.db); ui.act = {}; bad = []; toast(m, true); };
 const openTpl = id => { ui[isFlow() ? 'flow' : 'form'] = id; ui.sel = ''; ui.tab = 'edit'; ui.sc = 0; ui.json = ''; ui.ins = null; undo = []; top0(); };
 function setPick(d, fn) {
   if (d.t === 'co') { const f = curDoc(), o = ((f.co ||= {})[d.s] ||= {}); (o.units ||= {})[d.v] = coOf({ coTo: o.to ?? coOf(by(by(db.flowTpls, f.flowTpl).flow, d.s)) }); return; }
@@ -434,6 +444,19 @@ const A = {
   filedel: d => { if (d.need) { const b = bag(d.k), n = 'need:' + d.f; if (d.k === 'act') seed(n); b[n] = { ...b[n], [d.need]: b[n][d.need].filter((_, i) => i !== Number(d.i)) }; b._ = 1; } else if (d.act) ui.act.files.splice(d.i, 1); else { if (d.k === 'act') seed(d.f); const b = bag(d.k); b[d.f] = [].concat(b[d.f]).filter((_, i) => i !== Number(d.i)); b._ = 1; } },
   nodlg: () => { $('dlg').close(); $('dlg').innerHTML = ''; },
   takeback: () => { if (!prev) return; S.db = prev.db; db = S.db; ui.me = prev.me; ui.cs = prev.cs; if (prev.fill) { ui.fill[prev.fill[0]] = prev.fill[1]; ui.apply = prev.fill[0]; } const p = prev.page; prev = null; toast('已收回'); location.hash = p; },
+  dl: async d => { const c = viewing(), x = E.filesOf(db, c).find(f => f.fid === d.fid), b = x && await Files.get(x.fid); if (!b) throw Error('這個瀏覽器裡已經沒有這個檔案'); Files.save(b, x.name); },
+  dlall: async () => {
+    const c = viewing(), l = await blobs(c), got = l.filter(x => x.blob), name = Files.unique(); if (!got.length) throw Error('這個瀏覽器裡已經沒有這些檔案');
+    const miss = l.filter(x => !x.blob), z = got.map(x => ({ path: name(Files.safe(unit(x.unit)?.name || '未指定單位') + '/', x.doc ? `${x.doc}_${x.name}` : x.name), data: x.blob }));
+    if (miss.length) z.push({ path: name('', '沒有包含的附件.txt'), data: '\ufeff以下附件只有檔名，沒有檔案：\r\n' + miss.map(x => `${unit(x.unit)?.name || ''} ${x.name}`).join('\r\n') });
+    Files.save(await Files.zip(z), `${caseName(c)}_附件.zip`); toast(miss.length ? `已下載 ${got.length} 個，另有 ${miss.length} 個沒有檔案` : `已下載 ${got.length} 個附件`);
+  },
+  pack: async () => {
+    const c = viewing(), p = CasePack.pack(db, c.id, ui.me), l = await blobs(c), name = Files.unique(), z = [];
+    for (const [i, x] of l.entries()) if (x.blob) { const path = name('附件/', `${String(i + 1).padStart(2, '0')}_${x.name}`); Object.assign(p.attachments[i], { path, size: x.blob.size, sha256: await Files.sha256(x.blob) }); z.push({ path, data: x.blob }); }
+    Files.save(await Files.zip([{ path: '公文內容.md', data: CasePack.markdown(p) }, { path: 'case.json', data: JSON.stringify(p, null, 2) }, ...z]), `${caseName(c)}_R${p.round}_預審包.zip`);
+    toast(z.length < l.length ? `已下載，其中 ${l.length - z.length} 個附件只有檔名，沒有檔案` : '已下載公文與附件');
+  },
   withdraw: () => done(E.withdraw(db, ui.cs, ui.me), '已撤回'),
   pull: () => { const id = ui.cs, c0 = by(db.cases, id), old = c0.undo?.was && c0.log.slice(c0.undo.n).find(l => l.user)?.text; done(E.pull(db, id, ui.me), '已收回，可以修改後再送出'); if (old) ui.act.comment = old; if (mineT(by(db.cases, id))) { ui.next = id; if (page() === 'todo') { ui.cs = id; delete ui.next; } else { ui.keep = old || ''; location.hash = 'todo'; } } top0(); },
   urgent: () => { const on = !by(db.cases, ui.cs).urgent; done(E.urgent(db, ui.cs, ui.me, on), on ? '已設為急件' : '已取消急件'); }, urg: d => { const b = ui.fill[ui.apply] ||= {}; b._u = d.v; b._ = 1; },
@@ -469,7 +492,7 @@ const A = {
   rowadd: d => { if (d.k === 'act') seed(d.f); const b = bag(d.k); if (!b[d.f]?.length) b[d.f] = [[]]; b[d.f].push([]); }, rowdel: d => { if (d.k === 'act') seed(d.f); bag(d.k)[d.f]?.splice(d.r, 1); },
   depadd: () => { const t = Date.now(); db.deps.unshift({ id: mk('d'), user: '', to: '', from: E.iso(t), until: E.iso(t + 6 * 864e5) }); }, depdel: d => { db.deps = db.deps.filter(x => x.id !== d.id); },
   unitadd: () => { db.units.unshift({ id: mk('n'), name: '新單位', parent: '' }); }, useradd: () => { db.users.unshift({ id: mk('u'), name: '新人員', unit: '', level: 1 }); },
-  ask: () => { ui.ask = 'reset'; }, noask: () => { ui.ask = ''; }, reset: () => { S = { db: makeSeed(), ui: freshUi() }; bind(); undo = []; ui.cs = null; toast('已還原示範資料'); }
+  ask: () => { ui.ask = 'reset'; }, noask: () => { ui.ask = ''; }, reset: () => { S = { db: makeSeed(), ui: freshUi() }; bind(); undo = []; ui.cs = null; Files.clear().catch(() => {}); toast('已還原示範資料'); }
 };
 document.addEventListener('mousedown', e => { if (e.target.closest('.pick ul')) e.preventDefault(); });
 /* 點開公文，或在公文上操作，才算已開啟；寬螢幕自動顯示的第一件不算 */
@@ -502,6 +525,7 @@ document.addEventListener('input', e => {
   const t = e.target, d = t.dataset, v = t.type === 'checkbox' ? t.checked : t.value, typing = t.matches('input:not([type=checkbox]),textarea'); prev = null;
   if ($('toast').querySelector('button')) $('toast').innerHTML = '';
   if ('find' in d) { const q = v.trim().toLowerCase(); t.parentNode.querySelectorAll('li').forEach(li => li.hidden = !li.textContent.toLowerCase().includes(q)); return; }
+  if (t.type === 'file' && !('draft' in d) && t.files.length) keep(t.files, d.k === 'act' || 'attach' in d ? 'act:' + ui.cs : d.k, d.need);
   if ('draft' in d) { const file = t.files[0]; if (file) file.text().then(x => { const r = Letter.fromDraft(JSON.parse(x)), def = curDef(ui.apply), old = ui.fill[ui.apply] || {}, l0 = Object.keys(def.letter.kinds).find(k => def.letter.kinds[k] === r.kind); if (!l0) throw Error('這張表單沒有對應的公函類別'); ui.fill[ui.apply] = { ...(old.k20 ? { k20: old.k20 } : {}), ...(old.l3 ? { l3: old.l3 } : {}), ...r.data, l0, _: 1 }; bad = []; err = ''; toast('已匯入草稿，請檢查內容'); }).catch(x => { err = x instanceof SyntaxError ? '檔案格式不正確，請選擇 eFormalDoc 匯出的 JSON 草稿' : x.message; }).then(render); return; }
   if (d.lt) { LT()[d.lt] = v; mount(); return save(); }
   if (d.numb) { db[d.numb] = v; if ($('nprev')) $('nprev').textContent = nextNo(); return save(); }
@@ -578,5 +602,7 @@ document.addEventListener('click', e => { const a = e.target.closest('a[href^="#
 setInterval(() => { if (E.remind(db)) { save(); if (!document.activeElement?.matches('input,textarea,select') && !$('dlg').open) render(); } }, 6e4);
 addEventListener('hashchange', () => { err = ''; bad = []; ui.cs = ui.next || null; delete ui.next; ui.prn = 0; ui.fl = {}; ui.act = {}; if (ui.keep) ui.act.comment = ui.keep; delete ui.keep; ui.td = ''; ui.sel = ''; ui.tab = 'edit'; ui.q = ''; ui.json = ''; ui.ins = null; undo = []; render(); });
 addEventListener('resize', () => { if (fit()) render(); });
+ui.stage = Object.fromEntries(Object.entries(ui.stage || {}).filter(([k]) => k.split('|')[1]?.startsWith('fill-') || k.split('|')[1] === 'act:' + ui.cs));
+Files.sweep(new Set([...Object.values(ui.stage), ...db.cases.flatMap(c => [...(c.files || []), ...(c.undo?.was?.files || [])]).map(x => x.fid).filter(Boolean)])).catch(() => {});
 render();
 }

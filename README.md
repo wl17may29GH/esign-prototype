@@ -22,6 +22,8 @@ python -m http.server 8765 --bind 127.0.0.1
 | `engine.js` | 簽核引擎：條件、流程、會簽、加簽、退回、代理、催辦、編號、發布。只處理資料，不碰畫面 |
 | `seed.js` | 示範的單位、人員、表單、流程與案件 |
 | `app.js` | 畫面與操作，含表單與流程設計工具 |
+| `casepack.js` | 秘書室的 AI 預審用資料，格式見 `docs/pre-review.md` |
+| `files.js` | 附件存進瀏覽器、打包 ZIP、下載 |
 | `letter.js`、`letter.css` | 公函編輯與預覽，規則沿用 eFormalDoc |
 | `style.css` | 共用樣式 |
 | `tests/` | 引擎測試 |
