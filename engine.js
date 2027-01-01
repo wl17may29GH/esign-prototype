@@ -278,7 +278,7 @@
       const src = stage.from === 'field' ? live[stage.field] : stage.units;
       const units = [].concat(isEmpty(src) ? [] : src);
       if (!units.length) { log(db, c, { type: 'skip', name: stage.name }); return enter(db, c, i + 1); }
-      const last = c.tasks.filter(t => t.kind === 'review' && t.status === 'done' && !t.parent).at(-1);
+      const last = c.tasks.filter(t => t.kind === 'review' && t.status === 'done' && !t.parent && !t.redo).at(-1);
       c.sender = last ? last.user : c.by;
       c.ev = round(db, c, stage, c.sender, units);
       c.queue = stage.mode === 'serial' ? units.slice(1) : [];
@@ -377,8 +377,8 @@
     let keep = [];
     for (const l of c.log) {
       if (l.void || ['entrust', 'recall', 'unproxy', 'remind', 'urgent', 'pull'].includes(l.type)) continue;
-      if (l.type === 'back' && !l.ev) {
-        const i = l.to === c.by ? 0 : keep.findLastIndex(x => x.user === l.to && !x.ev && x.type !== 'add' && x.kind !== 'recheck' && x.type !== 'submit');
+      if ((l.type === 'back' && !l.ev) || l.type === 'restore') {
+        const i = l.cut ? keep.findIndex(x => x.ev === l.cut) : l.applicant || (l.type === 'back' && l.to === c.by) ? 0 : keep.findLastIndex(x => x.user === l.to && (l.type === 'back' || x.name === l.target) && !x.ev && x.type !== 'add' && x.kind !== 'recheck' && x.type !== 'submit');
         if (i >= 0) keep = keep.slice(0, i);
       } else keep.push(l);
     }
@@ -393,6 +393,50 @@
     const seen = new Set(), key = t => t.stage + '|' + t.user;
     return c.tasks.filter(t => t.status === 'done' && !t.redo && !t.parent && ['review', 'window', 'handler'].includes(t.kind)).reverse()
       .filter(t => t.user !== task.user && t.user !== c.by && !seen.has(key(t)) && seen.add(key(t)));
+  }
+  /* 維護權限依單位分工，所屬的下級單位也算：sys 系統維護、form 公文表單維護、win 收件窗口維護 */
+  const ROLES = { sys: '系統維護單位', form: '公文表單維護單位', win: '收件窗口維護單位' };
+  const hasRole = (db, userId, role) => { const u = by(db.users, userId), l = db.roles?.[role] || []; return !!u?.unit && lineage(db, u.unit).some(x => l.includes(x)); };
+  const mustRole = (db, userId, role) => hasRole(db, userId, role) || fail(`只有${ROLES[role]}可以執行`);
+  /* 後台紀錄：只增不減，畫面上沒有修改或刪除的功能 */
+  const audit = (db, userId, kind, o) => { (db.audit ||= []).push({ at: db.now || Date.now(), user: userId, kind, ...o }); };
+  function setRole(db0, userId, role, units) {
+    const db = structuredClone(db0), name = l => l.map(x => by(db.units, x)?.name).join('、') || '無'; mustRole(db, userId, 'sys'); if (!ROLES[role]) fail('沒有這種維護權限');
+    const was = db.roles[role] || []; db.roles[role] = [...new Set(units)].filter(x => by(db.units, x));
+    if (!db.users.some(u => hasRole(db, u.id, role))) fail(`${ROLES[role]}至少要有一個單位，而且單位內要有人員`);
+    audit(db, userId, 'role', { text: `${ROLES[role]}：${name(was)} 改為 ${name(db.roles[role])}` }); return db;
+  }
+  /* 收件窗口：只影響之後送到的公文；已經在原窗口手上的，仍由原窗口處理 */
+  function setWindow(db0, userId, unitId, personId) {
+    const db = structuredClone(db0), u = by(db.units, unitId) || fail('找不到這個單位'), p = by(db.users, personId), old = db.users.find(x => x.unit === unitId && x.window); mustRole(db, userId, 'win');
+    if (personId && p?.unit !== unitId) fail('收件窗口必須是這個單位的人員');
+    db.users.forEach(x => { if (x.unit === unitId) x.window = x === p; });
+    if (!p && !manager(db, unitId)) fail(`「${u.name}」沒有主管，必須指定收件窗口`);
+    audit(db, userId, 'window', { text: `${u.name}的收件窗口：${old?.name || '未指定'} 改為 ${p?.name || '未指定，由主管收件'}` }); return db;
+  }
+  /* 已核准的公文可以還原到哪裡：申請人、每一個簽過的主線關卡，以及會簽 */
+  function restorePoints(db, c) {
+    const out = new Map();
+    for (const t of c.tasks) {
+      if (t.status !== 'done' || t.redo || t.parent) continue;
+      if (['review', 'window', 'handler'].includes(t.kind)) { const k = t.stage + '|' + t.user; out.delete(k); out.set(k, { id: t.id, name: t.name, user: t.user }); }
+      else if (t.kind === 'counter' && !out.has(t.stage)) out.set(t.stage, { id: t.id, name: t.name, counter: true, ev: t.ev });
+    }
+    return [{ id: 'applicant', name: '申請人修改', user: c.by }, ...out.values()];
+  }
+  /* 還原：特殊狀況時，系統維護單位把已核准的公文退到前面任一關重新簽核。原本的簽核紀錄都保留，原因記在後台 */
+  function restore(db0, caseId, userId, point, reason) {
+    const db = structuredClone(db0), c = by(db.cases, caseId); mustRole(db, userId, 'sys');
+    if (c?.status !== 'done') fail('只有已核准的公文可以還原'); const why = String(reason || '').trim(); if (!why) fail('請填寫還原原因');
+    const p = restorePoints(db, c).find(x => x.id === point) || fail('請選擇要還原到哪一關'), old = by(c.tasks, p.id), def = defOf(db, c), at = db.now || Date.now(), from = old ? c.tasks.indexOf(old) : 0;
+    const told = [...new Set([c.by, ...c.tasks.filter(t => ['done', 'returned'].includes(t.status)).flatMap(t => [t.user, t.proxy]), ...(c.viewers || [])])].filter(Boolean), approvedAt = c.log.findLast(l => l.type === 'done')?.at;
+    log(db, c, { type: 'restore', user: userId, target: p.name, ...(p.counter ? { cut: p.ev } : { to: p.user }), ...(old ? {} : { applicant: true }) });
+    audit(db, userId, 'restore', { case: c.id, no: c.no, form: c.form, approvedAt, text: `已核准的公文還原到「${p.name}」${p.user ? `（${by(db.users, p.user)?.name}）` : ''}`, reason: why });
+    c.status = 'running'; c.queue = []; c.run++; delete c.pulled; delete c.undo; c.tasks.forEach((t, i) => { if (i >= from) t.redo = true; });
+    if (!old) { c.status = 'returned'; c.sent = {}; addTask(db, c, null, 'revise', by(db.users, c.by)); }
+    else { const i = def.flow.findIndex(s => s.id === old.stage); if (p.counter) enter(db, c, i); else { c.i = i; addTask(db, c, def.flow[i], old.kind, by(db.users, old.user), { unit: old.unit, ret: true }); } }
+    told.forEach(u => db.notes.push({ user: u, case: c.id, at, text: '已核准的公文由系統維護單位還原，重新簽核' }));
+    return { db, id: c.id };
   }
   /* 收回修改：剛處理完的人，在下一位開啟之前可以收回自己的決定。保留處理前的內容，收回時還原；紀錄不刪除，只標示已收回 */
   const canPull = (c, userId) => !!c.undo && c.undo.user === userId && ['running', 'returned'].includes(c.status) && !c.tasks.some(t => t.status === 'open' && !c.undo.open.includes(t.id) && t.read);
@@ -621,7 +665,7 @@
   const bizOf = (db, doc) => (by(db.flowTpls, doc.flowTpl)?.flow || []).filter(isBiz);
   const canHide = (db, doc) => { const l = bizOf(db, doc); return l.length > 0 && l.every(s => s.from === 'field'); };
   const bizHidden = (db, doc) => canHide(db, doc) && (doc.biz?.off ?? doc.cat === GENERAL);
-  const canBiz = (db, userId) => { const u = by(db.users, userId); return !!u && (!!u.admin || (!!u.unit && (db.bizUnits || []).includes(u.unit))); };
+  const canBiz = (db, userId) => hasRole(db, userId, 'sys') || hasRole(db, userId, 'form');
   /* 關卡名稱含原單位時跟著改，例如「總務處審核」改成「人事室審核」 */
   function bizName(db, s, to) {
     if (s.from === 'field') return s.name;
@@ -643,8 +687,8 @@
   /* 調整業管單位並直接發布；只影響之後送出的公文。change：{ stage, unit } 或 { off } */
   function setBiz(db0, docId, userId, change) {
     const db = structuredClone(db0), doc = by(db.forms, docId) || fail('找不到這張表單');
-    if (!canBiz(db, userId)) fail('只有系統維護單位可以調整業管單位');
-    if (state(db, doc) !== 'live') fail(`「${doc.name}」停用中，或有其他尚未發布的修改，請先由權責單位處理`);
+    if (!canBiz(db, userId)) fail('只有系統維護單位和公文表單維護單位可以調整業管單位');
+    if (state(db, doc) !== 'live') fail(`「${doc.name}」停用中，或有其他尚未發布的修改，請先由公文表單維護單位處理`);
     const b = structuredClone(doc.biz || {}), name = id => by(db.units, id)?.name || '由申請人選擇'; let text;
     if ('off' in change) {
       if (!canHide(db, doc)) fail('這張表單的業管審核是固定關卡，不能隱藏');
@@ -656,7 +700,7 @@
       b.units = { ...b.units }; if (to && !(s.from !== 'field' && to === s.unit)) b.units[s.id] = to; else delete b.units[s.id];
       text = `${s.name}：${name(was)} 改為 ${name(to)}`;
     }
-    doc.biz = b; (db.bizLog ||= []).push({ at: db.now || Date.now(), user: userId, form: docId, text });
+    doc.biz = b; audit(db, userId, 'biz', { form: docId, text });
     return publish(db, docId);
   }
   function compile(db, doc) {
@@ -744,5 +788,5 @@
     });
   }
 
-  root.Engine = { ctx, NUM, number, serial, usage, tips, kindOf, sceneOf, docsOf, docField, presetIds, compose, sample, preset, eq, linked, useGroup, syncGroup, relabel, OPS, by, test, visible, place, problems, ahead, isInput, editable, locked, derive, sysValue, pending, canView, check, submit, act, copy, isSecret, withdraw, pull, canPull, urgent, targets, initiator, lastRun, opens, proxiesOf, coTo, iso, depOn, covers, taskOf, due, remind, filesOf, isCo, allowed, forecast, lint, split, compile, GENERAL, bizOf, bizHidden, canHide, canBiz, setBiz, autoMap, state, publish, parseFields, defOf, published, isEmpty };
+  root.Engine = { ctx, NUM, number, serial, usage, tips, kindOf, sceneOf, docsOf, docField, presetIds, compose, sample, preset, eq, linked, useGroup, syncGroup, relabel, OPS, by, test, visible, place, problems, ahead, isInput, editable, locked, derive, sysValue, pending, canView, check, submit, act, copy, isSecret, withdraw, pull, canPull, urgent, targets, initiator, lastRun, opens, proxiesOf, coTo, iso, depOn, covers, taskOf, due, remind, filesOf, isCo, allowed, forecast, lint, split, compile, GENERAL, bizOf, bizHidden, canHide, canBiz, setBiz, ROLES, hasRole, setRole, setWindow, restorePoints, restore, autoMap, state, publish, parseFields, defOf, published, isEmpty };
 })(typeof window === 'undefined' ? globalThis : window);
