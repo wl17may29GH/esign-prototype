@@ -87,7 +87,7 @@
     r = E.submit(r.db, 'froom', 'u1', { b1: '新生說明會彩排', b2: '', b3: '60', b4: ['投影機'], b5: [['A101', '13:00', '17:00']], ...{ b2: '2027-01-08' } });
     r.db.now = t0 + 40 * H;
     r.db = root.demoOffUnit(r.db); r.db.now = t0 + 42 * H; r.db = root.demoCo(r.db); r.db.demo2 = r.db.demo3 = r.db.demo4 = true;
-    r.db = root.demoLevel(root.demoSplit(r.db)); r.db.demo5 = r.db.demo6 = true; r.db = root.demoLetter(r.db); r.db.demo7 = true; r.db = root.demoOwn(r.db); r.db.demo8 = true; r.db = root.demoGen(r.db); r.db.demo9 = true; r.db = root.demoSecret(r.db); r.db.demo10 = r.db.demo11 = true; r.db = root.demoBiz(r.db); r.db.demo12 = true; r.db = root.demoRoles(r.db); r.db.demo13 = r.db.demo14 = true;
+    r.db = root.demoLevel(root.demoSplit(r.db)); r.db.demo5 = r.db.demo6 = true; r.db = root.demoLetter(r.db); r.db.demo7 = true; r.db = root.demoOwn(r.db); r.db.demo8 = true; r.db = root.demoGen(r.db); r.db.demo9 = true; r.db = root.demoSecret(r.db); r.db.demo10 = r.db.demo11 = true; r.db = root.demoBiz(r.db); r.db.demo12 = true; r.db = root.demoRoles(r.db); r.db.demo13 = r.db.demo14 = true; r.db = root.demoMore(r.db); r.db.demo15 = true;
     return r.db;
   };
   /* 請購單：種類、主旨格式、說明重點、應附文件、經費別與核決層級依秘書室「公文」網頁和請購單範例頁（2026-12-30 讀取）整理，文字經過改寫。
@@ -362,13 +362,19 @@
       { id: 'twcar', name: '一級主管核決並通知總務處流程', slots: [S5, S11], flow: st([], { units: ['gen', 'aff'], head: { name: '主管核決' } }) },
       { id: 'twpress', name: '秘書室審核後由總務長核決流程', slots: [S5, S11], flow: st([un('c8', '秘書室審核', 'secd', 3, { skipOwn: true }), un('c4', '總務處核決', 'aff')]) }];
     if (only) { const keep = forms.filter(f => only.includes(f.id)), need = keep.map(f => f.flow); forms.splice(0, forms.length, ...keep); flows.splice(0, flows.length, ...flows.filter(w => need.includes(w.id))); }
+    return root.addDocs(db, forms, flows);
+  };
+  /* 把表單與流程的簡寫展開成範本並發布；已經有的不動。co 是預先帶入的會簽單位，always 表示範例要求以機密陳核（只提示，仍可改） */
+  root.addDocs = function (db0, forms, flows) {
+    const E = root.Engine; let db = db0; const has = (k, id) => !!E.by(db[k], id), W = { wide: true }, T = (id, label, type, o) => ({ id, label, type, ...o });
+    const base = f => ({ ...structuredClone(E.by(E.by(db.formTpls, 'gbase')?.fields || [], f) || {}), id: f, src: 'gbase/' + f });
     for (const w of flows) if (!has('flowTpls', w.id)) db.flowTpls.push(w);
     for (const f of forms) {
       if (has('forms', f.id)) continue;
-      const w = E.by(db.flowTpls, f.flow), viaSec = w.slots.some(s => s.id === 'xk15'), one1 = k => ({ preset: { a1: f.items?.[k] || f.a1 || `【表單呈報】${f.name}`, k3: '機密' }, files: [...(f.itemFiles?.[k] || []), ...(f.files || [])] });
-      if (!has('formTpls', 't' + f.id)) db.formTpls.push({ id: 't' + f.id, name: f.name, fields: [...structuredClone(f.fields), base('a1'), base('a9'), T('a5', '建議會簽單位', 'units', { ...W, hint: '主管簽核時可以調整' }), { ...base('k3'), more: false }, base('k11'), ...(viaSec ? [T('k15', '秘書室建議會簽單位', 'units', W)] : [])],
+      const w = E.by(db.flowTpls, f.flow), viaSec = w.slots.some(s => s.id === 'xk15'), one1 = k => ({ preset: { a1: f.items?.[k] || f.a1 || `【表單呈報】${f.name}`, k3: '機密', ...(f.co ? { a5: Array.isArray(f.co) ? f.co : f.co[k] || [] } : {}) }, files: [...(f.itemFiles?.[k] || []), ...(f.files || [])] });
+      if (!has('formTpls', 't' + f.id)) db.formTpls.push({ id: 't' + f.id, name: f.name, fields: [...structuredClone(f.fields), base('a1'), base('a9'), T('a5', '建議會簽單位', 'units', { ...W, hint: '主管簽核時可以調整' }), { ...base('k3'), more: false, ...(f.always ? { hint: '秘書室的範例要求這張表單以機密陳核' } : {}) }, base('k11'), ...(viaSec ? [T('k15', '秘書室建議會簽單位', 'units', W)] : [])],
         scenes: { field: f.scene || '', items: f.scene ? Object.fromEntries(Object.keys(f.items).map(k => [k, one1(k)])) : { '*': one1() } } });
-      const doc = { id: f.id, code: 'DEMO-' + f.code, name: f.name, desc: f.desc, cat: f.cat, numbering: '', versions: [], formTpl: 't' + f.id, flowTpl: f.flow, map: {}, fill: { ...(viaSec ? { k15: 'c5' } : {}), ...f.fill }, also: { a5: ['c2'] } };
+      const doc = { id: f.id, code: 'DEMO-' + f.code, name: f.name, desc: f.desc, cat: f.cat, numbering: '', versions: [], formTpl: 't' + f.id, flowTpl: f.flow, map: Object.fromEntries(w.slots.map(s => [s.id, s.id.slice(1)]).filter(([, id]) => f.fields.some(x => x.id === id))), fill: { ...(viaSec ? { k15: 'c5' } : {}), ...f.fill }, also: { a5: ['c2'] } };
       db.forms.push(doc); E.autoMap(db, doc); db = E.publish(db, f.id);
     }
     return db;

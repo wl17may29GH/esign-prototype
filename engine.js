@@ -247,7 +247,9 @@
   /* 指定人員可以固定，也可以依公文內容決定（例如依子計畫找主持人）。對應到單位時找現任主管，換人不必改流程 */
   function signer(db, s, live) {
     if (s.from !== 'field') return by(db.users, s.user);
-    const [k, id] = String(s.hosts?.[live[s.field]] || '').split(':');
+    /* 由申請人直接選人的欄位，值是人員清單 */
+    const v = live[s.field]; if (Array.isArray(v)) return v.length === 1 ? by(db.users, v[0]) : undefined;
+    const [k, id] = String(s.hosts?.[v] || '').split(':');
     return k === 'unit' ? manager(db, id) : k === 'user' ? by(db.users, id) : undefined;
   }
   /* 送出前先確認依內容決定的核決者找得到，也不是申請人本人，避免簽到一半才卡住 */
@@ -257,6 +259,7 @@
   }
   function hostOf(db, c, s, live) {
     const u = signer(db, s, live);
+    if (!u && s.from === 'field' && Array.isArray(live[s.field]) && live[s.field].length > 1) fail(`「${by(defOf(db, c).fields, s.field)?.label || s.name}」只能選一位`);
     if (!u) fail(s.from === 'field' && isEmpty(live[s.field]) ? `請先選擇「${by(defOf(db, c).fields, s.field)?.label || s.name}」` : `「${s.name}」沒有指定簽核人`);
     if (s.from === 'field' && u.id === c.by) fail(`${u.name}是這件公文的核決者，不能核決自己送出的公文，請改由承辦人送出`);
     return u;
@@ -764,7 +767,7 @@
       }
       if (s.type === 'chain' && [s.level, ...(s.rules || []).map(r => r.level)].some(v => lvl(v) < 2)) out.push(n + '由主管逐級簽核，不能設為不管制');
       if (s.type === 'person' && s.from !== 'field' && !by(db.users, s.user)) out.push(n + '沒有指定簽核人');
-      if (s.type === 'person' && s.from === 'field' && ids.has(s.field)) { const lack = (by(d.fields, s.field).options || []).filter(o => !signer(db, s, { [s.field]: o })); if (lack.length) out.push(`${n}的「${lack.join('」「')}」沒有指定簽核人，或單位沒有主管`); }
+      if (s.type === 'person' && s.from === 'field' && ids.has(s.field) && by(d.fields, s.field).type !== 'users') { const lack = (by(d.fields, s.field).options || []).filter(o => !signer(db, s, { [s.field]: o })); if (lack.length) out.push(`${n}的「${lack.join('」「')}」沒有指定簽核人，或單位沒有主管`); }
     });
     return out;
   }

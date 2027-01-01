@@ -44,6 +44,7 @@ if (!S.db.demo11) { try { S.db = demoGen(S.db, ['ftel', 'fpress']); S.db.demo11 
 if (!S.db.demo12) { try { S.db = demoBiz(S.db); S.db.demo12 = true; } catch (e) { console.warn(e.message); } }
 if (!S.db.demo13) { try { S.db = demoRoles(S.db); S.db.demo13 = true; } catch (e) { console.warn(e.message); } }
 if (!S.db.demo14) { try { S.db = demoGen(S.db, ['fhesp']); S.db.demo14 = true; } catch (e) { console.warn(e.message); } }
+if (!S.db.demo15) { try { S.db = demoMore(S.db); S.db.demo15 = true; } catch (e) { console.warn(e.message); } }
 let db, ui;
 const bind = () => { db = S.db; ui = S.ui; db.look = 3; }; bind();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -348,7 +349,7 @@ function say(s, t) {
 function hostPick(s, t) {
   const how = sel(s, 'from', '簽核人怎麼決定', [['fixed', '固定人員'], ['field', '依公文內容']], null, s.from || 'fixed'); if (s.from !== 'field') return how + sel(s, 'user', '由誰簽核', db.users.map(u => [u.id, u.name]), '選擇人員');
   const f = by(t.slots, s.field), boss = id => db.users.find(u => u.unit === id && u.manager), l = [...db.units.filter(u => boss(u.id)).map(u => ['unit:' + u.id, `${u.name}主管（現任：${boss(u.id).name}）`]), ...db.users.map(u => ['user:' + u.id, `${u.name}（個人）`])];
-  return how + sel(s, 'field', '依哪一項資料', t.slots.filter(x => x.type === 'select').map(x => [x.id, x.label]), '選擇') + (f ? `<div><div class="l">每個選項由誰簽核</div><small>選單位主管時，換人後會自動改送新主管。</small>${(f.options || []).map((o, i) => `<div class="cond"><span>${esc(o)}</span><select id="${s.id}-ho${i}" aria-label="${esc(o)}由誰簽核" data-ho="${esc(o)}">${opt(l, s.hosts?.[o], '選擇簽核人')}</select></div>`).join('')}</div>` : '');
+  return how + sel(s, 'field', '依哪一項資料', t.slots.filter(x => ['select', 'users'].includes(x.type)).map(x => [x.id, x.label]), '選擇') + (f?.type === 'users' ? '<small>由申請人在這一項選一位簽核人。</small>' : f ? `<div><div class="l">每個選項由誰簽核</div><small>選單位主管時，換人後會自動改送新主管。</small>${(f.options || []).map((o, i) => `<div class="cond"><span>${esc(o)}</span><select id="${s.id}-ho${i}" aria-label="${esc(o)}由誰簽核" data-ho="${esc(o)}">${opt(l, s.hosts?.[o], '選擇簽核人')}</select></div>`).join('')}</div>` : '');
 }
 function stagePanel(s, t) {
   const lv = db.levels.map((n, i) => [i + 1, n]).slice(1), lv0 = s.type === 'unit' ? [...lv, [0, '不管制（完全不檢查層級）']] : lv, bt = (...k) => t.slots.filter(f => k.includes(f.type)).map(f => [f.id, f.label]), human = s.type !== 'auto';
