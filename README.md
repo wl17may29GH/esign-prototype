@@ -25,12 +25,33 @@ python -m http.server 8765 --bind 127.0.0.1
 | `forms.js` | 依秘書室網頁整理的 37 張獨立表單與流程 |
 | `mail.js` | 郵件通知範本：產生標題與內文，不寄信 |
 | `consent.js` | 個人資料提供同意書的版本與全文 |
-| `app.js` | 畫面與操作，含表單與流程設計工具 |
+| `app/` | 畫面與操作，依職責分檔，見下方 |
 | `casepack.js` | 秘書室的 AI 預審用資料，格式見 `docs/pre-review.md` |
 | `files.js` | 附件存進瀏覽器、打包 ZIP、下載 |
 | `letter.js`、`letter.css` | 公函編輯與預覽，規則沿用 eFormalDoc |
 | `style.css` | 共用樣式 |
 | `tests/` | 引擎測試與畫面測試 |
+
+`app/` 的檔案（載入順序寫在 `index.html`，共用同一個範圍，不需建置）：
+
+| 檔案 | 用途 |
+| :--- | :--- |
+| `labels.js` | 固定的名稱、選單與畫面狀態的初始值 |
+| `upgrade.js` | 舊資料升級，開啟時執行一次 |
+| `state.js` | 目前的資料與畫面狀態，讀取與存檔 |
+| `prefs.js` | 字體大小、選單收合、深淺色 |
+| `common.js` | 提示、按鈕、下拉選單、對話框等共用元件 |
+| `cases.js` | 公文的狀態與標籤 |
+| `fields.js` | 表單欄位與填寫區 |
+| `progress.js` | 簽核進度與預計路線 |
+| `letterview.js` | 公函預覽與列印 |
+| `paper.js` | 看公文與簽核區 |
+| `pages.js` | 輪到我、追蹤與查閱、開新公文 |
+| `design.js` | 設計表單與設計流程 |
+| `admin.js` | 各管理頁面 |
+| `shell.js` | 登入、同意書、整頁重畫與換頁 |
+| `actions.js` | 按鈕的動作，名稱對應畫面上的 `data-a` |
+| `events.js` | 全域事件與啟動，必須最後載入 |
 
 表單欄位與流程關卡都是資料，新增或修改公文不必改引擎。
 

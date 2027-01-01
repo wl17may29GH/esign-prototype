@@ -3,7 +3,7 @@
   const E = Engine, by = E.by, results = [];
   const test = (name, fn) => { try { fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, error: e.message }); } };
   const assert = (v, m) => { if (!v) throw new Error(m); };
-  /* 與 app.js 第一次開啟時相同的示範資料 */
+  /* 與原型第一次開啟時相同的示範資料 */
   const demo = () => [demoCo, demoBuy, demoItem, demoSplit, demoLevel, demoLetter, demoOwn, demoGen, demoSecret, demoBiz, demoRoles, demoMore].reduce((d, f) => f(d), makeSeed());
 
   /* 依欄位型別補滿必填欄位，直到引擎不再回報缺漏 */
