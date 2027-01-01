@@ -46,7 +46,7 @@ footer{margin-top:3.75rem;color:var(--mute);font-size:0.875rem}
 :root[data-w~=s]{body{display:block}#side{position:static;height:auto;flex-direction:row;align-items:center;padding:0.625rem 1rem;gap:0.75rem}#side a,#side p,#side .who span{display:none}#side .brand{padding:0;flex:1}#side .who{margin:0;padding:0;flex:0 1 13.125rem}
 main{padding-top:1.375rem}
 .navx,.navbar{display:none!important}.lhd{display:none}.list button.r{grid-template-columns:repeat(2,minmax(0,1fr))}.r .c1{grid-column:1/-1}
-#tabs{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);z-index:10;padding-bottom:env(safe-area-inset-bottom,0px);overflow-x:auto}#tabs a{flex:1 0 auto;min-width:3.875rem;text-align:center;padding:0.75rem 0.5rem;color:var(--mute);text-decoration:none;font-size:0.875rem;white-space:nowrap}#tabs a[aria-current]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px var(--ink)}.act{position:static}#toast{bottom:4.25rem}
+#tabs{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);z-index:10;padding-bottom:env(safe-area-inset-bottom,0px);overflow-x:auto}#tabs a{flex:1 0 auto;min-width:3.875rem;text-align:center;padding:0.75rem 0.5rem;color:var(--mute);text-decoration:none;font-size:0.875rem;white-space:nowrap}#tabs a[aria-current]{color:var(--ink);font-weight:700;box-shadow:inset 0 4px var(--sun)}.act{position:static}#toast{bottom:4.25rem}
 .studio{grid-template-columns:minmax(0,1fr)}.panel{position:static;max-height:none}.studio.sel .panel{position:fixed;left:0;right:0;bottom:3.0625rem;max-height:56vh;background:var(--bg);border-top:2px solid var(--ink);padding:1rem;z-index:9}.studio.sel .canvas{margin-bottom:46vh}}
 :root[data-w~=xs]{.form,dl{grid-template-columns:minmax(0,1fr)}.act .row button{flex:1 1 auto}}
 .act .pick ul{top:auto;bottom:100%}.studio.sel .panel .pick ul{position:static}
@@ -90,3 +90,7 @@ h2.cat{margin:1.75rem 0 .75rem}h2.cat:first-of-type{margin-top:0}
 ::placeholder{color:var(--mute);opacity:1}
 :root[data-w~=s]{#side{flex-wrap:wrap;gap:6px}#side .brand{flex:1 0 100%}#side .fs{display:contents}#side .fs button{flex:0 0 auto}#side .thm{flex:1 1 9.5rem}#side .who{flex:1 1 7.5rem;min-width:0}}
 #tabs .n{margin-left:4px}
+/* 標準橘識別線：名稱旁、目前頁面、收起後的選單按鈕 */
+#side .brand,#side a[aria-current],#navon{position:relative}#side a[aria-current],#navon{overflow:hidden}
+#side .brand::before,#side a[aria-current]::before,#navon::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--sun)}
+#side .brand::before{top:0.125rem;bottom:1rem;width:4px}:root[data-w~=s]{#side .brand{padding-left:0.75rem}#side .brand::before{bottom:0.125rem}}
