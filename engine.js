@@ -113,6 +113,7 @@
       if (f.required && (isEmpty(v) || (f.type === 'table' && !v.some(r => r.some(x => !isEmpty(x)))))) miss.push({ id: f.id, text: `「${f.label}」必填` });
       else if (f.type === 'number' && !isEmpty(v) && !Number.isFinite(Number(v))) miss.push({ id: f.id, text: `「${f.label}」必須是數字` });
       else if (f.type === 'number' && !isEmpty(v) && (Number(v) > (f.max ?? Infinity) || Number(v) <= (f.over ?? -Infinity))) miss.push({ id: f.id, text: `「${f.label}」${f.limit || '超出這張表單的適用範圍'}` });
+      else if (!def.easy && f.deny?.includes(v)) miss.push({ id: f.id, text: `「${f.label}」${f.limit || '不適用這張表單'}` });
       else if (!def.easy && at === 'submit' && ['text', 'textarea'].includes(f.type) && sceneOf(def, data)?.preset?.[f.id] && String(v || '').includes(HOLE)) miss.push({ id: f.id, text: `「${f.label}」還有 ${HOLE} 沒有填` });
     }
     const box = at === 'submit' && !def.easy && docField(def);
@@ -148,7 +149,7 @@
   const rank = (db, s, u, base, keep) => keep || s.offUnit === 'allow' || isHead(db, u, base) ? u.level : 1;
   /* 層級足夠但不是該單位主管時，回傳需要的層級、單位和可以改送的主管 */
   function mismatch(db, c, s, task, actor) {
-    if (task.keep || s.offUnit === 'allow' || ['added', 'recheck'].includes(task.kind) || (!['chain', 'unit'].includes(s.type) && !['counter', 'opinion'].includes(task.kind))) return null;
+    if (task.keep || task.via || s.offUnit === 'allow' || ['added', 'recheck'].includes(task.kind) || (!['chain', 'unit'].includes(s.type) && !['counter', 'opinion'].includes(task.kind))) return null;
     const base = baseOf(db, c, s, task), co = ['counter', 'opinion'].includes(task.kind);
     const need = co ? task.need ?? 0 : authority(s, visible(defOf(db, c), c.data).live);
     if (need === 'unit' || need <= 1 || actor.level < need || isHead(db, actor, base)) return null;
@@ -243,12 +244,30 @@
     const t = c.tasks[n]; if (t && t.stage === stage.id) t.name = `${db.levels[by(db.users, t.user).level - 1]}核決`;
   }
 
-  function enter(db, c, i) {
+  /* 指定人員可以固定，也可以依公文內容決定（例如依子計畫找主持人）。對應到單位時找現任主管，換人不必改流程 */
+  function signer(db, s, live) {
+    if (s.from !== 'field') return by(db.users, s.user);
+    const [k, id] = String(s.hosts?.[live[s.field]] || '').split(':');
+    return k === 'unit' ? manager(db, id) : k === 'user' ? by(db.users, id) : undefined;
+  }
+  /* 送出前先確認依內容決定的核決者找得到，也不是申請人本人，避免簽到一半才卡住 */
+  function checkHosts(db, c) {
+    const def = defOf(db, c), { live } = visible(def, c.data); if (def.easy) return;
+    for (const s of def.flow) if (s.type === 'person' && s.from === 'field' && test(s.when, live)) hostOf(db, c, s, live);
+  }
+  function hostOf(db, c, s, live) {
+    const u = signer(db, s, live);
+    if (!u) fail(s.from === 'field' && isEmpty(live[s.field]) ? `請先選擇「${by(defOf(db, c).fields, s.field)?.label || s.name}」` : `「${s.name}」沒有指定簽核人`);
+    if (s.from === 'field' && u.id === c.by) fail(`${u.name}是這件公文的核決者，不能核決自己送出的公文，請改由承辦人送出`);
+    return u;
+  }
+
+  function enter(db, c, i, next) {
     const def = defOf(db, c), stage = def.flow[i];
     c.i = i; c.run++;
     if (!stage) { c.status = 'done'; delete c.undo; log(db, c, { type: 'done' }); return; }
     const { live } = visible(def, c.data);
-    if (!test(stage.when, live)) { log(db, c, { type: 'skip', name: stage.name }); return enter(db, c, i + 1); }
+    if (!test(stage.when, live)) { log(db, c, { type: 'skip', name: stage.name }); return enter(db, c, i + 1, next); }
     const applicant = by(db.users, c.by);
     if (stage.type === 'auto') {
       if (stage.action === 'number') { if (!c.no) { c.no = number(db, by(db.forms, c.form)); log(db, c, { type: 'auto', name: stage.name, text: c.no }); } }
@@ -262,11 +281,15 @@
         to.forEach(u => db.notes.push({ user: u, case: c.id, at: db.now || Date.now(), text: stage.name }));
         log(db, c, { type: 'auto', name: stage.name, text: `已通知 ${to.length} 人，都可查閱最終結果` });
       }
-      return enter(db, c, i + 1);
+      return enter(db, c, i + 1, next);
     }
-    if (stage.type === 'chain') return climb(db, c, stage, applicant);
+    if (stage.type === 'chain') return climb(db, c, stage, applicant, false, next);
+    if (next) fail('這張公文的第一關不能自選簽核人');
     if (stage.type === 'person') {
-      return void addTask(db, c, stage, 'review', by(db.users, stage.user) || fail(`「${stage.name}」沒有指定簽核人`));
+      /* 秘書室已直接呈給同一位副校長時，不必再簽一次 */
+      const who = hostOf(db, c, stage, live), prior = c.tasks.filter(t => t.status === 'done' && !t.parent && !t.redo && !t.via).at(-1);
+      if (prior?.deputy && prior.user === who.id) { log(db, c, { type: 'skip', name: stage.name, same: who.id }); return enter(db, c, i + 1); }
+      return void addTask(db, c, stage, 'review', who);
     }
     if (stage.type === 'unit') {
       const u = stage.from === 'field' ? live[stage.field] : stage.unit;
@@ -278,7 +301,7 @@
       const src = stage.from === 'field' ? live[stage.field] : stage.units;
       const units = [].concat(isEmpty(src) ? [] : src);
       if (!units.length) { log(db, c, { type: 'skip', name: stage.name }); return enter(db, c, i + 1); }
-      const last = c.tasks.filter(t => t.kind === 'review' && t.status === 'done' && !t.parent && !t.redo).at(-1);
+      const last = c.tasks.filter(t => t.kind === 'review' && t.status === 'done' && !t.parent && !t.redo && !t.via).at(-1);
       c.sender = last ? last.user : c.by;
       c.ev = round(db, c, stage, c.sender, units);
       c.queue = stage.mode === 'serial' ? units.slice(1) : [];
@@ -303,28 +326,102 @@
     units.forEach(u => addTask(db, c, stage, 'counter', windowOf(db, u), { unit: u, parent: task.id, ev, need: needOf(db, stage, actor, u) }));
   }
 
-  /* 逐級往上找主管，直到簽核人的職級達到核決權限 */
-  function climb(db, c, stage, actor, keep) {
+  /* 逐級往上找主管，直到簽核人的職級達到核決權限。next 是送件人自選的下一位 */
+  function climb(db, c, stage, actor, keep, next) {
     const need = authority(stage, visible(defOf(db, c), c.data).live);
     const base = baseOf(db, c, stage), at = rank(db, stage, actor, base, keep);
+    if (next && put(db, c, stage, null, { user: actor, kind: 'review', keep }, next)) return;
     if (at >= need) return enter(db, c, c.i + 1);
     const m = superior(db, base, at)
       || fail(`「${stage.name}」需要${db.levels[need - 1]}核決，但組織設定中找不到更上層的主管`);
     addTask(db, c, stage, 'review', m);
   }
 
-  function finish(db, c, task, actor) {
+  /* 幕僚單位可直接呈副校長或校長。副校長是最上層單位裡、職級次高而不是主管的人 */
+  const top = db => db.units.find(u => !u.parent && manager(db, u.id)?.level === db.levels.length)?.id;
+  const deputies = db => db.users.filter(u => u.unit && u.unit === top(db) && !u.manager && u.level === db.levels.length - 1);
+  const isStaff = (db, unitId) => lineage(db, unitId).some(u => (db.staff || ['sec']).includes(u));
+  /* 指定的人簽完後，接著從送出的人那一級往下走，所以指定不會取代應簽的主管 */
+  const from = (db, task, actor) => task.via ? { user: by(db.users, task.resume.user), kind: task.resume.kind, keep: task.resume.keep } : { user: actor, kind: task.kind, keep: task.keep };
+  const again = o => ({ unit: o.unit, ret: true, ...(o.via ? { via: true, resume: o.resume } : {}), ...(o.deputy ? { deputy: true, keep: true } : {}) });
+  /* 會簽單位內的下一位主管；已簽到需要的層級就是 null */
+  function coNext(db, stage, task, f) {
+    const need = task.need ?? (stage.opinionReview ? 'unit' : 0), at = rank(db, stage, f.user, task.unit, f.keep);
+    if (need === 'unit') { const m = f.kind === 'counter' ? manager(db, task.unit) : null; return m && m.id !== f.user.id ? m : null; }
+    return at < need ? superior(db, task.unit, at) || fail(`「${by(db.units, task.unit)?.name}」會簽需要${db.levels[need - 1]}，但組織設定中找不到更上層的主管`) : null;
+  }
+  /* 目前這一步的位置：單位、已到的層級、往上一級的主管、是否還沒簽到需要的層級 */
+  function place2(db, c, stage, task, f) {
+    const co = !!task && isCo(task), base = co ? task.unit : baseOf(db, c, stage), at = rank(db, stage, f.user, base, f.keep);
+    const m = co ? coNext(db, stage, task, f) : at < authority(stage, visible(defOf(db, c), c.data).live) ? superior(db, base, at) : null;
+    return { co, base, at, m, up: m || superior(db, base, at), staff: !co && stage.type === 'unit' && isStaff(db, base) };
+  }
+  const isTop = (db, u) => u.level >= db.levels.length || deputies(db).some(d => d.id === u.id);
+  const between = (db, base, at, lv) => lineage(db, base).map(x => manager(db, x)).filter(m => m && m.level > at && m.level < lv);
+  /* 送給自選的人。選到系統原本就要送的人時回傳 false，照原流程走。一般單位不能跳過中間主管，只有幕僚單位可以，並留下紀錄 */
+  function put(db, c, stage, task, f, next) {
+    const to = by(db.users, next) || fail('請選擇下一位簽核人'), p = place2(db, c, stage, task, f), last = c.log.findLast(l => l.user);
+    if (to.id === f.user.id || to.id === task?.user) fail('不能指定自己'); if (to.id === c.by) fail('不能指定申請人簽核自己的公文');
+    if (p.m?.id === to.id) return false;
+    const more = task ? { unit: task.unit, parent: task.parent, ev: task.ev, need: task.need } : {}, kind = p.co ? 'opinion' : 'review', dep = deputies(db).some(d => d.id === to.id), head = isHead(db, to, p.base) && to.level > p.at;
+    if (p.staff && (dep || head)) {
+      const skip = between(db, p.base, p.at, dep ? to.level + 1 : to.level).filter(m => m.id !== to.id).map(m => m.id);
+      if (last) Object.assign(last, { next: to.id, ...(skip.length ? { jump: skip } : {}) });
+      addTask(db, c, stage, kind, to, { ...more, ...(dep ? { deputy: true, keep: true } : {}) }); return true;
+    }
+    if (isTop(db, to)) fail(`${to.name}由秘書室呈送，不能在這一關指定`);
+    if (head && p.up?.id !== to.id) fail(`${to.name}是更上層的主管，請先送${p.up?.name || '上一級主管'}，不能跳過中間主管`);
+    if (last) last.next = to.id;
+    addTask(db, c, stage, kind, to, head ? more : { ...more, via: true, resume: { user: f.user.id, kind: f.kind, keep: f.keep } }); return true;
+  }
+
+  function finish(db, c, task, actor, next) {
     const stage = by(defOf(db, c).flow, task.stage);
     if (task.pass) return void addTask(db, c, stage, ['counter', 'opinion'].includes(task.kind) ? 'opinion' : 'review', by(db.users, task.pass), { unit: task.unit, parent: task.parent, ev: task.ev, need: task.need });
-    if (task.kind === 'counter' || task.kind === 'opinion') {
-      const need = task.need ?? (stage.opinionReview ? 'unit' : 0);
-      const at = rank(db, stage, actor, task.unit, task.keep);
-      let m = null;
-      if (need === 'unit') { if (task.kind === 'counter') m = manager(db, task.unit); if (m && m.id === actor.id) m = null; }
-      else if (at < need) m = superior(db, task.unit, at) || fail(`「${by(db.units, task.unit)?.name}」會簽需要${db.levels[need - 1]}，但組織設定中找不到更上層的主管`);
-      if (m) return void addTask(db, c, stage, 'opinion', m, { unit: task.unit, parent: task.parent, ev: task.ev, need });
+    const f = from(db, task, actor), step = isCo(task) || (!task.parent && ['chain', 'unit'].includes(stage.type) && task.kind !== 'recheck');
+    if (next && !step) fail('這一關不能自選下一位');
+    if (next && put(db, c, stage, task, f, next)) return;
+    if (isCo(task)) {
+      const m = coNext(db, stage, task, f);
+      if (m) return void addTask(db, c, stage, 'opinion', m, { unit: task.unit, parent: task.parent, ev: task.ev, need: task.need ?? (stage.opinionReview ? 'unit' : 0) });
     }
-    settle(db, c, task, actor, stage);
+    settle(db, c, { ...task, keep: f.keep }, f.user, stage);
+  }
+
+  /* 下一位可以選誰。用試走的方式找出系統建議，所以和實際送出的結果一致。沒得選時回傳 null */
+  function nexts(db0, o) {
+    const db = structuredClone(db0), act0 = o.caseId, form = !act0 && by(db.forms, o.form);
+    let c, task = null, stage, f, r;
+    if (act0) {
+      c = by(db.cases, o.caseId); task = by(c.tasks, o.taskId); const def = defOf(db, c); def.fields.forEach(x => { x.required = false; }); def.easy = true;
+      if (o.data) c.data = { ...c.data, ...structuredClone(o.data) };
+      if (task.kind === 'revise') derive(def, c.data);
+      else {
+        stage = by(def.flow, task.stage); const actor = by(db.users, task.user);
+        if (!isCo(task) && (task.parent || !['chain', 'unit'].includes(stage.type) || task.kind === 'recheck')) return null;
+        if (mismatch(db, c, stage, task, actor) || pending(db, c, task, actor).length) return null;
+        f = from(db, task, actor);
+      }
+      const was = c.tasks.map(t => t.id);
+      r = act(db, c.id, task.id, task.user, { type: task.kind === 'revise' ? 'revise' : 'approve' }); r.fresh = by(r.db.cases, r.id).tasks.filter(t => !was.includes(t.id));
+    } else {
+      const def = structuredClone(published(form)); def.fields.forEach(x => { x.required = false; }); def.easy = true;
+      r = submit(db, form.id, o.user, o.data, def); r.fresh = by(r.db.cases, r.id).tasks;
+    }
+    const c2 = by(r.db.cases, r.id), first = r.fresh.filter(t => t.status === 'open'), back = task?.parent ? by(c.tasks, task.parent) : null;
+    if (!f) { /* 申請人：第一關是逐級簽核時才能選 */
+      stage = by(defOf(r.db, c2).flow, first[0]?.stage); if (stage?.type !== 'chain') return null;
+      f = { user: by(db.users, o.user || c.by), kind: 'review' }; c = c2;
+    }
+    const p = place2(act0 && task.kind !== 'revise' ? db : r.db, c, stage, task?.kind === 'revise' ? null : task, f), role = new Map(), add = (u, n) => { if (u && u.id !== f.user.id && u.id !== task?.user && u.id !== c.by) role.set(u.id, [...(role.get(u.id) || []), n]); };
+    if (p.up && (p.staff || p.m || !isTop(db, p.up))) add(p.up, '上一級主管');
+    const lv = db.levels.length - 1, one = lineage(db, p.base).map(x => manager(db, x)).find(m => m?.level === lv);
+    if (one && one.level > p.at && (p.staff || role.has(one.id))) add(one, db.levels[lv - 1]);
+    if (p.staff && p.at < db.levels.length) { if (f.user.level < lv || !deputies(db).some(d => d.id === f.user.id)) deputies(db).forEach(d => add(d, '副校長')); add(manager(db, top(db)), '校長'); }
+    const users = [...new Set(first.map(t => t.user))], same = !!p.m, t0 = first[0];
+    const main = same ? { id: '', user: p.m.id, roles: role.get(p.m.id) || ['單位主管'] } : { id: '', users, end: c2.status === 'done', back: back ? back.user : '', wait: !back && !users.length && c2.status !== 'done', stage: t0 && !back ? t0.name : '', roles: users.length === 1 ? role.get(users[0]) || [] : [] };
+    const rest = [...role].filter(([id]) => id !== main.user && !(users.length === 1 && users[0] === id)).map(([id, roles]) => { const u = by(db.users, id), dep = deputies(db).some(d => d.id === id); return { id, user: id, roles, skip: p.staff ? between(db, p.base, p.at, dep ? u.level + 1 : u.level).filter(m => m.id !== id).map(m => m.id) : [] }; });
+    return [main, ...rest];
   }
   /* 這一件處理完之後往下走；會簽與加簽都回到發動的人 */
   function settle(db, c, task, actor, stage) {
@@ -349,7 +446,7 @@
     const db = structuredClone(db0), form = by(db.forms, formId);
     if (vdef) form.versions.push({ ...structuredClone(vdef), id: 'preview' });
     const def = published(form) || fail('這張表單還沒有發布');
-    const { _urgent, ...rest } = structuredClone(data); data = derive(def, rest);
+    const { _urgent, _next, ...rest } = structuredClone(data); data = derive(def, rest);
     for (const id of secretIds(def, data)) if (isEmpty(data[id])) data[id] = SECRET;
     const miss = check(def, data, 'submit');
     if (miss.length) fail(miss.join('；'));
@@ -357,14 +454,14 @@
     db.cases.push(c); stampSys(db, c, def); c.files = filesOf(db, c);
     log(db, c, { type: 'submit', user: userId });
     c.no = number(db, form); log(db, c, { type: 'auto', name: '公文編號', text: c.no });
-    c.undo = { user: userId, open: [] }; enter(db, c, 0);
+    c.undo = { user: userId, open: [] }; checkHosts(db, c); enter(db, c, 0, _next);
     return { db, id: c.id };
   }
 
   /* 經辦建議的會簽單位，到了有權決定的層級（或核決者）同意時才送出；已送過的不重送 */
   function pending(db, c, task, actor) {
     const s = by(defOf(db, c).flow, task.stage);
-    if (task.parent || !s.coField || !['window', 'handler', 'review'].includes(task.kind)) return [];
+    if (task.parent || task.via || !s.coField || !['window', 'handler', 'review'].includes(task.kind)) return [];
     const { live } = visible(defOf(db, c), c.data), need = authority(s, live);
     if (rank(db, s, actor, baseOf(db, c, s, task), task.keep) < Math.min(Number(s.coAt) || need, need)) return [];
     return (live[s.coField] || []).filter(u => !(c.sent?.[s.id] || []).includes(u));
@@ -387,6 +484,16 @@
     keep = keep.filter(l => !again(l));
     return { log: keep, co: (c.co || []).filter(e => keep.some(l => l.ev === e.n) || c.tasks.some(t => t.ev === e.n && t.status === 'open')) };
   }
+  /* 幕僚單位組長以上的人填寫的意見，要特別提示。只寫「同意」這類用語的不算；幕僚單位自己提案時，主管意見屬於提案意見，也不算。
+     只看目前這一輪仍有效的簽核。有指定 viewer 時，只給申請人和之後的簽核人看，不提示給寫的人自己 */
+  const PLAIN = ['同意', '擬同意', '如擬', '擬如擬', '核可', '可', '准', '照辦', '閱', '已閱', '知悉', '無意見', '呈核', 'ok'];
+  const plain = s => PLAIN.includes(String(s || '').replace(/[\s，。、！!.,]/g, '').toLowerCase());
+  function staffSays(db, c, viewer) {
+    if (isStaff(db, by(db.users, c.by)?.unit)) return [];
+    const { log: l } = lastRun(c), now = viewer && (c.by === viewer || !!taskOf(db, c, viewer));
+    return l.filter((x, i) => { const u = by(db.users, x.user); return x.type === 'approve' && u && u.level >= 2 && isStaff(db, u.unit) && !E0(x.text) && (!viewer || (viewer !== x.user && viewer !== x.proxy && (now || l.some((y, j) => j > i && (y.user === viewer || y.proxy === viewer))))); });
+  }
+  const E0 = s => isEmpty(String(s || '').trim()) || plain(s);
   const initiator = (c, task) => task.parent ? by(c.tasks, task.parent).user : c.sender || c.by;
   /* 可退回的對象：申請人，以及這一輪先前已簽的每一個主線關卡。同一人簽過不同關卡時分開列；退回後要重簽的關卡不算已簽 */
   function targets(c, task) {
@@ -431,11 +538,11 @@
     if (c.undo && canPull(c, c.undo.user)) { const i = c.undo.was ? l.findLastIndex(p => p.user === c.undo.user && p.id !== 'applicant') : l.findIndex(p => p.id === 'applicant'); if (i >= 0) l.splice(i, 1); }
     return l;
   }
-  /* 還原：特殊狀況時，系統維護單位把已核准，或已被下一位開啟而無法自行撤回的公文，退到前面任一關重新處理。原本的簽核紀錄都保留，原因記在後台 */
+  /* 還原：特殊狀況時，系統維護單位把已核決，或已被下一位開啟而無法自行撤回的公文，退到前面任一關重新處理。原本的簽核紀錄都保留，原因記在後台 */
   function restore(db0, caseId, userId, point, reason) {
     const db = structuredClone(db0), c = by(db.cases, caseId); mustRole(db, userId, 'sys');
-    if (!RESTORE.includes(c?.status)) fail('只有已核准或簽核中的公文可以還原'); const why = String(reason || '').trim(); if (!why) fail('請填寫還原原因');
-    const p = restorePoints(db, c).find(x => x.id === point) || fail('請選擇要還原到哪一關'), old = by(c.tasks, p.id), def = defOf(db, c), at = db.now || Date.now(), from = old ? c.tasks.indexOf(old) : 0, late = c.status === 'done', word = late ? '已核准' : '簽核中';
+    if (!RESTORE.includes(c?.status)) fail('只有已核決或簽核中的公文可以還原'); const why = String(reason || '').trim(); if (!why) fail('請填寫還原原因');
+    const p = restorePoints(db, c).find(x => x.id === point) || fail('請選擇要還原到哪一關'), old = by(c.tasks, p.id), def = defOf(db, c), at = db.now || Date.now(), from = old ? c.tasks.indexOf(old) : 0, late = c.status === 'done', word = late ? '已核決' : '簽核中';
     const open = c.tasks.filter(t => t.status === 'open'), held = [...new Set(open.flatMap(t => [t.user, t.ent, t.proxy]))].filter(Boolean);
     const told = [...new Set([c.by, ...c.tasks.filter(t => ['done', 'returned'].includes(t.status)).flatMap(t => [t.user, t.proxy]), ...held, ...(c.viewers || [])])].filter(Boolean), approvedAt = late ? c.log.findLast(l => l.type === 'done')?.at : undefined;
     audit(db, userId, 'restore', { case: c.id, no: c.no, form: c.form, ...(late ? { approvedAt } : {}), text: `${word}的公文還原到「${p.name}」${p.user ? `（${by(db.users, p.user)?.name}）` : ''}${p.unback ? '，取消退回' : ''}${late ? '' : `。還原前在：${open.map(t => `${t.name}（${by(db.users, t.user)?.name}）`).join('、')}`}`, reason: why });
@@ -445,7 +552,7 @@
     log(db, c, { type: 'restore', user: userId, target: p.name, late, ...(p.counter ? { cut: p.ev } : { to: p.user }), ...(old ? {} : { applicant: true }) });
     c.status = 'running'; c.queue = []; c.run++; delete c.pulled; delete c.undo; c.tasks.forEach((t, i) => { if (i >= from) t.redo = true; });
     if (!old) { c.status = 'returned'; c.sent = {}; addTask(db, c, null, 'revise', by(db.users, c.by)); }
-    else { const i = def.flow.findIndex(s => s.id === old.stage); if (p.counter) enter(db, c, i); else { c.i = i; addTask(db, c, def.flow[i], old.kind, by(db.users, old.user), { unit: old.unit, ret: true }); } }
+    else { const i = def.flow.findIndex(s => s.id === old.stage); if (p.counter) enter(db, c, i); else { c.i = i; addTask(db, c, def.flow[i], old.kind, by(db.users, old.user), again(old)); } }
     told.forEach(u => db.notes.push({ user: u, case: c.id, at, text: `${word}的公文由系統維護單位還原，重新簽核` }));
     return { db, id: c.id };
   }
@@ -479,7 +586,7 @@
     /* 被會簽的單位只能表達意見：主管可以退回，任何人都不能再會簽別的單位 */
     if (co) return { approve: true, back: s.allowReturn !== false && isHead(db, u, task.unit), assign: task.kind === 'counter', add: !!s.allowAdd, counter: false, edit: false };
     return { approve: true, back: main && s.allowReturn !== false, assign: task.kind === 'window',
-      add: main && !!s.allowAdd, counter: main && !!opens(s) && maySend(db, c, s, task, u), edit: main };
+      add: main && !!s.allowAdd, counter: main && !task.via && !!opens(s) && maySend(db, c, s, task, u), edit: main && !task.via };
   }
 
   function act(db0, caseId, taskId, userId, a) {
@@ -529,7 +636,7 @@
     const close = () => { task.status = 'done'; task.doneAt = at; };
     if (a.type === 'revise') {
       const miss = check(def, c.data, 'submit'); if (miss.length) fail(miss.join('；'));
-      close(); c.status = 'running'; delete c.pulled; log(db, c, { type: 'resubmit', ...entry }); enter(db, c, 0);
+      close(); c.status = 'running'; delete c.pulled; log(db, c, { type: 'resubmit', ...entry }); checkHosts(db, c); enter(db, c, 0, a.next);
     } else if (a.type === 'approve') {
       if (can.edit) { const miss = check(def, c.data, task.stage); if (miss.length) fail(miss.join('；')); }
       const off = mismatch(db, c, stage, task, actor);
@@ -545,7 +652,7 @@
       if (send.length) {
         ((c.sent ||= {})[stage.id] ||= []).push(...send);
         log(db, c, { type: 'counter', units: send, ...entry }); spawn(db, c, stage, task, actor, send);
-      } else { close(); log(db, c, { type: 'approve', ...entry }); finish(db, c, task, actor); }
+      } else { close(); log(db, c, { type: 'approve', ...entry }); finish(db, c, task, actor, a.next); }
     } else if (a.type === 'assign') {
       const to = by(db.users, a.to);
       if (!to || to.unit !== actor.unit || to.id === actor.id) fail('請選擇同單位的承辦人');
@@ -571,7 +678,7 @@
       cancelOpen(c); task.status = 'returned'; task.doneAt = at; c.queue = []; c.run++;
       const hit = (t, i) => !old || i >= c.tasks.indexOf(old); task.undid = c.tasks.filter((t, i) => t !== task && !t.redo && hit(t, i)).map(t => t.id); task.sentWas = structuredClone(c.sent || {});
       delete c.pulled; c.tasks.forEach((t, i) => { if (!old || i >= c.tasks.indexOf(old)) t.redo = true; });
-      if (old) { c.i = def.flow.findIndex(s => s.id === old.stage); addTask(db, c, def.flow[c.i], old.kind, by(db.users, old.user), { unit: old.unit, ret: true }); }
+      if (old) { c.i = def.flow.findIndex(s => s.id === old.stage); addTask(db, c, def.flow[c.i], old.kind, by(db.users, old.user), again(old)); }
       else { c.status = 'returned'; c.sent = {}; addTask(db, c, null, 'revise', by(db.users, c.by)); }
     }
     return { db, id: c.id };
@@ -584,12 +691,13 @@
     for (const f of def.fields) if (editable(f, 'submit') && f.type !== 'file' && !isSecret(f) && f.id in c.data) data[f.id] = structuredClone(c.data[f.id]);
     return data;
   }
-  /* 撤案：公文、編號和歷程都留著，只是不再等任何人處理；正在處理的人會收到通知，仍可查閱 */
+  /* 撤案：只有公文回到申請人手上（被退回、自行撤回或系統還原）才能撤。公文、編號和歷程都留著，先前簽過的人會收到通知 */
+  const canWithdraw = (c, userId) => c.by === userId && c.status === 'returned';
   function withdraw(db0, caseId, userId, reason) {
     const db = structuredClone(db0), c = by(db.cases, caseId);
-    if (c.by !== userId || !['running', 'returned'].includes(c.status)) fail('只有申請人可以撤案，而且公文還沒有核准');
-    const at = db.now || Date.now(), told = [...new Set(c.tasks.filter(t => t.status === 'open').flatMap(t => [t.user, t.ent, t.proxy]))].filter(u => u && u !== userId);
-    c.viewers = [...new Set([...(c.viewers || []), ...told])]; told.forEach(u => db.notes.push({ user: u, case: c.id, at, text: '申請人已撤案' }));
+    if (!canWithdraw(c, userId)) fail('公文回到申請人手上時才能撤案，請先撤回修改，或請目前的簽核人退回');
+    const at = db.now || Date.now(), told = [...new Set(c.tasks.filter(t => ['done', 'returned'].includes(t.status)).flatMap(t => [t.user, t.proxy]))].filter(u => u && u !== userId);
+    told.forEach(u => db.notes.push({ user: u, case: c.id, at, text: '申請人已撤案' }));
     cancelOpen(c); c.queue = []; c.status = 'withdrawn'; delete c.undo; log(db, c, { type: 'withdraw', user: userId, text: String(reason || '').trim() });
     return { db, id: c.id };
   }
@@ -647,7 +755,7 @@
       const n = `關卡「${s.name || '未命名'}」`;
       ref(s.when, n + '的啟用條件'); (s.rules || []).forEach(r => ref(r, n + '的核決規則'));
       for (const p of ['coField', 'userField']) if (s[p] && !ids.has(s[p])) out.push(n + '用到已刪除的欄位');
-      if (s.from === 'field' && !ids.has(s.field)) out.push(n + '沒有指定單位來源欄位');
+      if (s.from === 'field' && !ids.has(s.field)) out.push(n + (s.type === 'person' ? '沒有指定依哪一項資料決定簽核人' : '沒有指定單位來源欄位'));
       if (s.type === 'unit' && s.from !== 'field' && !by(db.units, s.unit)) out.push(n + '沒有指定單位');
       if (s.type === 'counter' && s.from !== 'field' && !(s.units || []).length) out.push(n + '沒有指定會簽單位');
       for (const [u, lv] of Object.entries(s.coUnits || {})) {
@@ -655,7 +763,8 @@
         if (top && !db.users.some(m => m.unit === u && m.level >= top) && !superior(db, u, top - 1)) out.push(`${n}要「${x.name}」簽到${db.levels[top - 1]}，但組織中找不到這一級的主管`);
       }
       if (s.type === 'chain' && [s.level, ...(s.rules || []).map(r => r.level)].some(v => lvl(v) < 2)) out.push(n + '由主管逐級簽核，不能設為不管制');
-      if (s.type === 'person' && !by(db.users, s.user)) out.push(n + '沒有指定簽核人');
+      if (s.type === 'person' && s.from !== 'field' && !by(db.users, s.user)) out.push(n + '沒有指定簽核人');
+      if (s.type === 'person' && s.from === 'field' && ids.has(s.field)) { const lack = (by(d.fields, s.field).options || []).filter(o => !signer(db, s, { [s.field]: o })); if (lack.length) out.push(`${n}的「${lack.join('」「')}」沒有指定簽核人，或單位沒有主管`); }
     });
     return out;
   }
@@ -800,5 +909,5 @@
     });
   }
 
-  root.Engine = { ctx, NUM, number, serial, usage, tips, kindOf, sceneOf, docsOf, docField, presetIds, compose, sample, preset, eq, linked, useGroup, syncGroup, relabel, OPS, by, test, visible, place, problems, ahead, isInput, editable, locked, derive, sysValue, pending, canView, check, submit, act, copy, isSecret, withdraw, pull, canPull, urgent, targets, initiator, lastRun, opens, proxiesOf, coTo, iso, depOn, covers, taskOf, due, remind, filesOf, isCo, allowed, forecast, lint, split, compile, GENERAL, bizOf, bizHidden, canHide, canBiz, setBiz, ROLES, hasRole, setRole, setWindow, restorePoints, restore, autoMap, state, publish, parseFields, defOf, published, isEmpty };
+  root.Engine = { ctx, NUM, number, serial, usage, tips, kindOf, sceneOf, docsOf, docField, presetIds, compose, sample, preset, eq, linked, useGroup, syncGroup, relabel, OPS, by, test, visible, place, problems, ahead, isInput, editable, locked, derive, sysValue, pending, canView, check, submit, act, copy, isSecret, withdraw, pull, canPull, canWithdraw, nexts, urgent, targets, initiator, lastRun, staffSays, opens, proxiesOf, coTo, iso, depOn, covers, taskOf, due, remind, filesOf, isCo, allowed, forecast, lint, split, compile, GENERAL, bizOf, bizHidden, canHide, canBiz, setBiz, ROLES, hasRole, setRole, setWindow, restorePoints, restore, autoMap, state, publish, parseFields, defOf, published, isEmpty };
 })(typeof window === 'undefined' ? globalThis : window);

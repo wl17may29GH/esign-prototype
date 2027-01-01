@@ -3,8 +3,8 @@ const E = Engine, KEY = 'esign-proto-1', $ = i => document.getElementById(i), by
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FT = { text: '短文字', textarea: '長文字', number: '數字', date: '日期', select: '選一項', checks: '可選多項', unit: '單位', units: '多個單位', users: '多位人員', table: '明細表', file: '附件', heading: '段落標題', note: '說明文字', sys: '系統帶入', colog: '會簽意見表' };
 const ST = { chain: '主管逐級簽核', unit: '交給單位辦理', counter: '多單位會簽', person: '指定人員簽核', auto: '系統自動' };
-const AU = { number: '取得公文編號（送出時已取號，可省略）', grant: '分送其他人查閱', notify: '通知所有簽核人員' }, CS = { running: '進行中', returned: '等你修正', done: '已核准', withdrawn: '已撤案' };
-const NAV = { todo: '輪到我', new: '開新公文', track: '追蹤與查閱', forms: '設計表單', flows: '設計流程', publish: '發布公文', biz: '業管單位', windows: '收件窗口', restore: '公文還原', org: '單位與人員', audit: '後台紀錄' }, ADMIN = { forms: ['form'], flows: ['form'], publish: ['form'], biz: ['sys', 'form'], windows: ['win'], restore: ['sys'], org: ['sys'], audit: ['sys'] };
+const AU = { number: '取得公文編號（送出時已取號，可省略）', grant: '分送其他人查閱', notify: '通知所有簽核人員' }, CS = { running: '進行中', returned: '等你修正', done: '已核決', withdrawn: '已撤案' };
+const NAV = { todo: '輪到我', new: '開新公文', track: '追蹤與查閱', forms: '設計表單', flows: '設計流程', publish: '發布公文', biz: '業管單位', mail: '郵件通知', windows: '收件窗口', restore: '公文還原', org: '單位與人員', audit: '後台紀錄' }, ADMIN = { forms: ['form'], flows: ['form'], publish: ['form'], biz: ['sys', 'form'], mail: ['sys', 'form'], windows: ['win'], restore: ['sys'], org: ['sys'], audit: ['sys'] };
 const DS = { live: '使用中', stale: '有修改還沒發布', new: '還沒發布', off: '已停用' };
 const SLOT = ['select', 'number', 'text', 'date', 'checks', 'unit', 'units', 'users'];
 const freshUi = () => ({ v: 2, me: 'u1', q: '', st: '', fill: {}, act: {}, seen: {}, sel: '', tab: 'edit', cs: null, apply: null, form: null, flow: null, doc: null, paste: '', json: '', ins: null });
@@ -43,21 +43,23 @@ if (!S.db.demo10) { try { S.db = demoSecret(S.db); S.db.demo10 = true; } catch (
 if (!S.db.demo11) { try { S.db = demoGen(S.db, ['ftel', 'fpress']); S.db.demo11 = true; } catch (e) { console.warn(e.message); } }
 if (!S.db.demo12) { try { S.db = demoBiz(S.db); S.db.demo12 = true; } catch (e) { console.warn(e.message); } }
 if (!S.db.demo13) { try { S.db = demoRoles(S.db); S.db.demo13 = true; } catch (e) { console.warn(e.message); } }
+if (!S.db.demo14) { try { S.db = demoGen(S.db, ['fhesp']); S.db.demo14 = true; } catch (e) { console.warn(e.message); } }
 let db, ui;
 const bind = () => { db = S.db; ui = S.ui; db.look = 3; }; bind();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 /* 換成新資料後就不能再「復原」到更早的狀態，避免抹掉後台紀錄 */
 const setDb = d => { S.db = d; db = d; prev = null; };
 const mk = p => p + (++db.n), user = id => by(db.users, id), unit = id => by(db.units, id), me = () => user(ui.me) || db.users[0];
-/* 字體大小：整個版面跟著字級放大，並依「放大後還剩多少空間」決定用哪種排版，不只看螢幕寬度 */
-const SIZES = [14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], SKEY = 'esign-size', wide = { matches: true };
-let size = 16; try { const n = Number(localStorage.getItem(SKEY)); if (SIZES.includes(n)) size = n; } catch {}
+/* 字體大小以 Word 的字號計，內文預設 14 號；標題和輔助文字依固定比例跟著縮放。並依「放大後還剩多少空間」決定用哪種排版，不只看螢幕寬度 */
+const SIZES = [11, 12, 13, 14, 15, 16, 18, 20], SKEY = 'esign-pt', NKEY = 'esign-nav';
+let pt = 14, navOff = false; try { const n = Number(localStorage.getItem(SKEY)); if (SIZES.includes(n)) pt = n; navOff = localStorage.getItem(NKEY) === '1'; } catch {}
+let size = pt * 4 / 3;
 function fit() {
-  const r = document.documentElement, z = size / 16, w = innerWidth / z, was = wide.matches;
-  r.style.fontSize = size + 'px'; r.dataset.w = [w <= 1180 && 'm', w <= 900 && 's', w <= 560 && 'xs', innerHeight / z < 620 && 'short'].filter(Boolean).join(' ');
-  wide.matches = w > 900; return was !== wide.matches;
+  const r = document.documentElement, z = size / 16, w = innerWidth / z, was = r.dataset.w;
+  r.style.fontSize = size + 'px'; r.dataset.w = [w + (navOff ? 236 : 0) <= 1180 && 'm', w <= 760 && 's', w <= 560 && 'xs', innerHeight / z < 620 && 'short'].filter(Boolean).join(' ');
+  r.toggleAttribute('data-nav-off', navOff); return was !== r.dataset.w;
 }
-const setSize = n => { size = Math.min(24, Math.max(14, Number(n) || 16)); try { localStorage.setItem(SKEY, size); } catch {} fit(); };
+const setSize = n => { pt = SIZES.includes(Number(n)) ? Number(n) : 14; size = pt * 4 / 3; try { localStorage.setItem(SKEY, pt); } catch {} fit(); };
 fit();
 const day = t => new Date(t).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' });
 const when = t => new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -76,7 +78,11 @@ const mineT = c => E.taskOf(db, c, ui.me), since = t => t.back || t.at;
 const nowAt = (c, t) => { const p = E.proxiesOf(db, c, t).map(uname).join('、'); return uname(t.user) + (p ? `（${p}代理中）` : ''); };
 /* 剛回到這個人手上的會簽中，退回的單位 */
 const coBack = (c, t) => { const e = t && c.co?.at(-1); return e && c.tasks.some(x => x.ev === e.n && (x.parent ? x.parent === t.id : t.kind === 'recheck')) ? e.units.filter(u => c.tasks.some(x => x.ev === e.n && x.unit === u && x.status === 'returned')) : []; };
-const RET = '<b class="ret">✕ 會簽退回</b>', URG = '<b class="urg">急件</b>', BACK = '<b class="ret">✕ 被退回</b>';
+const RET = '<b class="ret">✕ 會簽退回</b>', URG = '<b class="urg">急件</b>', BACK = '<b class="ret">✕ 被退回</b>', ADV = '<b class="adv">幕僚意見</b>';
+const backTag = l => `${BACK} ${esc(uname(l.user))}${l.text ? `：${esc(cut(l.text))}` : ''}${/[。！？…]$/.test(l.text || '') ? '' : '。'}`;
+/* 清單每件最多兩個標籤，依序是退回、急件、幕僚意見 */
+const advTag = (c, ret) => { const l = E.staffSays(db, c, ui.me).at(-1); return l && !(c.urgent && ret) ? `${ADV} ${esc(uname(l.user))}：${esc(cut(l.text))}` : ''; };
+const advBox = c => { const l = E.staffSays(db, c, ui.me); return l.length ? `<section class="advs" aria-labelledby="advh"><h2 id="advh">幕僚意見</h2>${l.map(x => `<p>${esc(x.text)}<small>${esc(lname(x))}，${when(x.at)}</small></p>`).join('')}</section>` : ''; };
 /* 輪到我的這一件是不是被退回的；自己收回的不算 */
 const isRet = (c, t) => t && (t.ret || (t.kind === 'revise' && !c.pulled)), lastBack = c => c.log.findLast(l => (l.type === 'back' && !l.ev && !l.void) || l.type === 'restore'), backWord = c => lastBack(c)?.type === 'restore' ? '還原' : '退回', cut = s => s.length > 40 ? s.slice(0, 40) + '…' : s;
 const lname = l => uname(l.user) + (l.proxy ? `（${uname(l.proxy)}代簽）` : '');
@@ -144,26 +150,28 @@ const prep = (def, data) => { E.ctx.user = ui.me; for (const f of def.fields) if
 
 /* ---- 進度 ---- */
 const way = l => { let s = null; return `<ol class="way">${l.map(x => { const h = x.stage && x.stage !== s ? x.stage : ''; s = x.stage; return `<li class="${x.st}"><div>${h ? `<small>${esc(h)}</small>` : ''}<b>${esc(x.who)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</div></li>`; }).join('')}</ol>`; };
-const VERB = { submit: '送出', resubmit: '修正後重送', approve: '同意', assign: '交辦', add: '請人加簽', counter: '送會簽', back: '退回', withdraw: '撤案', pull: '撤回修改' };
-const verb = l => verb0(l) + (l.keep ? `（不是${unit(l.keep)?.name || '該單位'}主管，選擇仍自行核決）` : l.pass ? `，改送${uname(l.pass)}核決` : '');
-const verb0 = l => l.type === 'restore' ? `${l.late === false ? '' : '核准後'}還原到「${l.target}」` : l.type === 'urgent' ? (l.on ? '設為急件' : '取消急件') : l.type === 'approve' && ['counter', 'opinion', 'added'].includes(l.kind) ? '已回覆' : l.type === 'assign' ? `交給${uname(l.to)}` : l.type === 'add' ? `請${uname(l.to)}加簽` : l.type === 'counter' ? `送${unames(l.units)}會簽` : l.type === 'back' ? `${l.ev ? '會簽退回，交回' : '退回給'}${uname(l.to)}` : l.type === 'entrust' ? `委託${uname(l.to)}代理${l.scope === 'today' ? '今天的所有公文' : '這件公文'}` : l.type === 'unproxy' ? `退回代理，交還${uname(l.to)}` : l.type === 'recall' ? `收回給${uname(l.to)}的代理` : VERB[l.type];
+/* 主管用「核准」，承辦與被請來加簽的人用「送出」 */
+const signs = (kind, u) => kind !== 'added' && Number(user(u)?.level) >= 2;
+const VERB = { submit: '送出', resubmit: '修正後重送', approve: '核准', assign: '交辦', add: '請人加簽', counter: '送會簽', back: '退回', withdraw: '撤案', pull: '撤回修改' };
+const verb = l => verb0(l) + (l.keep ? `（不是${unit(l.keep)?.name || '該單位'}主管，選擇仍自行核決）` : l.pass ? `，改送${uname(l.pass)}核決` : '') + (l.next ? `，指定送${uname(l.next)}` : '') + (l.jump ? `（略過${l.jump.map(uname).join('、')}）` : '');
+const verb0 = l => l.type === 'restore' ? `${l.late === false ? '' : '核決後'}還原到「${l.target}」` : l.type === 'urgent' ? (l.on ? '設為急件' : '取消急件') : l.type === 'approve' && !signs(l.kind, l.user) ? (l.kind === 'added' ? '送出意見' : '送出') : l.type === 'assign' ? `交給${uname(l.to)}` : l.type === 'add' ? `請${uname(l.to)}加簽` : l.type === 'counter' ? `送${unames(l.units)}會簽` : l.type === 'back' ? `${l.ev ? '會簽退回，交回' : '退回給'}${uname(l.to)}` : l.type === 'entrust' ? `委託${uname(l.to)}代理${l.scope === 'today' ? '今天的所有公文' : '這件公文'}` : l.type === 'unproxy' ? `退回代理，交還${uname(l.to)}` : l.type === 'recall' ? `收回給${uname(l.to)}的代理` : VERB[l.type];
 const ownSay = l => `提案單位就是${unit(l.own)?.name || '這個單位'}，不必再送審`;
 function progress(c) {
   const l = c.log.filter(x => !x.void && (x.own || (x.user && !['entrust', 'recall', 'unproxy', 'urgent'].includes(x.type)))).map(x => x.own ? { st: 'past', stage: x.name, who: '自動略過', sub: ownSay(x) } : ({ st: ['back', 'restore'].includes(x.type) ? 'past back' : 'past', stage: x.ev ? `${x.name}（第 ${x.ev} 次會簽）` : x.name || '', who: lname(x), sub: `${verb(x)}，${when(x.at)}` }));
   c.tasks.filter(t => ['waiting', 'open'].includes(t.status)).forEach(t => l.push({ st: t.status === 'open' ? 'now' : 'next', stage: t.ev ? `${t.name}（第 ${t.ev} 次會簽）` : t.name, who: nowAt(c, t), sub: t.status === 'open' ? `${t.read ? '處理中' : '還沒開啟'}，已等 ${ago(since(t))}${late(c, t) >= 0 ? '，已逾期' : ''}` : '等候回覆' }));
-  if (['running', 'returned'].includes(c.status)) { try { E.ahead(db, c.id).forEach(t => l.push({ st: 'next', stage: t.name, who: uname(t.user) })); } catch {} l.push({ st: 'next', stage: '', who: '核准，通知所有簽核人員' }); }
-  if (c.status === 'done') l.push({ st: 'past', stage: '', who: '已核准', sub: '所有簽核人員都可查閱' });
+  if (['running', 'returned'].includes(c.status)) { try { E.ahead(db, c.id).forEach(t => l.push({ st: 'next', stage: t.name, who: uname(t.user) })); } catch {} l.push({ st: 'next', stage: '', who: '全案核決，通知所有簽核人員' }); }
+  if (c.status === 'done') l.push({ st: 'past', stage: '', who: '已核決', sub: '所有簽核人員都可查閱' });
   return way(l);
 }
 const tester = () => me().unit ? me() : db.users.find(u => u.unit && Number(u.level) === 1) || me();
 function route(id, data, def) {
-  const d0 = def || E.published(by(db.forms, id)), used = new Set((d0?.flow || []).flatMap(s => [s.when, ...(s.rules || [])]).map(c => c?.field).filter(Boolean)), seen = d0 && E.visible(d0, data).shown;
+  const d0 = def || E.published(by(db.forms, id)), used = new Set((d0?.flow || []).flatMap(s => [s.when, ...(s.rules || []), s.type === 'person' && s.from === 'field' ? s : null]).map(c => c?.field).filter(Boolean)), seen = d0 && E.visible(d0, data).shown;
   const pre = d0?.fields.find(f => f.type === 'select' && f.required && seen.has(f.id) && E.isEmpty(data[f.id]) && (f.id === d0.scenes?.field || used.has(f.id))); if (pre) return `<p class="mute">先選「${esc(pre.label)}」，這裡就會列出簽核人。</p>`;
-  try { const c = E.forecast(db, id, def ? tester().id : ui.me, data, def); return way([...c.tasks.map(t => ({ st: 'next', stage: t.name, who: uname(t.user) })), { st: 'next', stage: '', who: '核准，通知所有簽核人員' }]) + c.log.filter(l => l.own).map(l => `<p class="mute" style="margin-top:0.75rem">已略過「${esc(l.name)}」關卡：${esc(ownSay(l))}。</p>`).join(''); }
+  try { const nx = !def && ui.act.nx ? (ui.act.nx === '*' ? ui.act.nxto : ui.act.nx) : ''; const c = E.forecast(db, id, def ? tester().id : ui.me, { ...data, ...(nx ? { _next: nx } : {}) }, def); return way([...c.tasks.map(t => ({ st: 'next', stage: t.name, who: uname(t.user) })), { st: 'next', stage: '', who: '全案核決，通知所有簽核人員' }]) + c.log.filter(l => l.own).map(l => `<p class="mute" style="margin-top:0.75rem">已略過「${esc(l.name)}」關卡：${esc(ownSay(l))}。</p>`).join(''); }
   catch (e) { return `<p class="mute">${esc(e.message)}</p>`; }
 }
 
-/* ---- 公函版面：填寫時即時預覽，簽核時看稿，核准後可依收文者分頁 ---- */
+/* ---- 公函版面：填寫時即時預覽，簽核時看稿，核決後可依收文者分頁 ---- */
 const phrases = (f, data, k, def) => { const l = def?.letter?.phrases?.[E.kindOf(def, data)]?.[f.id]; return l ? `<div class="phr" role="group" aria-label="常用語">${l.map(x => btn('phrase', esc(x), { t: `${k}-${f.id}`, v: x })).join('')}</div>` : ''; };
 const LT = () => (ui.lt ||= { mode: '', grid: true, to: '' }), KD = { up: 'upward', par: 'parallel_downward', contact: 'contact' };
 const letterBox = (src, x = '', id = '') => `<div class="a4fit${x}" data-letter="${src}" data-id="${id}"><div class="a4box"></div></div>`;
@@ -180,7 +188,7 @@ const remount = () => { if (!document.querySelector('[data-letter]')) return; cl
 function letterPage(c) {
   const z = LT(), done = c?.status === 'done', { def, data, kind } = letterOf(c ? 'full' : 'fill', c?.id), modes = [['A', '稿'], ...(done ? [['B', kind === 'contact' ? '正式發文' : '正式發文，依收文者分頁']] : []), ...(kind === 'contact' ? [] : [['C', '手動輸入受文者']])], now = z.mode && modes.some(m => m[0] === z.mode) ? z.mode : done ? 'B' : 'A';
   return `<div class="row noprint">${btn(c ? 'unprn' : 'small', c ? '返回公文' : '返回填寫', {}, 'link')}${c ? btn('prn', '簽核紀錄', { v: 2 }, 'link') : ''}${window.top === window ? btn('print', '列印', {}, 'go push') : '<small class="push">原型頁面不能直接列印，這裡先看版面</small>'}</div>
-  <div class="row noprint" style="margin-top:0.625rem"><div class="seg">${modes.map(([k, n]) => btn('ltm', n, { v: k }, '', `aria-pressed="${now === k}"`)).join('')}</div><label class="ck"><input type="checkbox" id="ltg" data-lt="grid"${z.grid ? ' checked' : ''}>顯示紅色框線（不會印出）</label></div>${done ? '' : '<p class="mute noprint" style="margin:0.5rem 0 0">核准後才能看正式發文的版面。</p>'}
+  <div class="row noprint" style="margin-top:0.625rem"><div class="seg">${modes.map(([k, n]) => btn('ltm', n, { v: k }, '', `aria-pressed="${now === k}"`)).join('')}</div><label class="ck"><input type="checkbox" id="ltg" data-lt="grid"${z.grid ? ' checked' : ''}>顯示紅色框線（不會印出）</label></div>${done ? '' : '<p class="mute noprint" style="margin:0.5rem 0 0">核決後才能看正式發文的版面。</p>'}
   ${now === 'C' ? `<div class="noprint" style="max-width:26rem;margin-top:0.625rem"><label for="ltt">受文者</label><input id="ltt" data-lt="to" value="${esc(z.to)}"></div>` : ''}
   <div class="row noprint" style="margin:0.625rem 0"><label for="pz">預覽縮放</label><input id="pz" type="range" min="100" max="200" step="5" value="${ui.pz || 100}" style="flex:0 1 12rem"><b id="pzv">${ui.pz || 100}%</b></div>${letterBox(c ? 'full' : 'fill', '', c?.id)}`;
 }
@@ -206,20 +214,28 @@ function paper(c) {
   const def = E.defOf(db, c), t = mineT(c), live = ['running', 'returned'].includes(c.status), { shown } = E.visible(def, c.data);
   const body = def.fields.filter(f => E.isInput(f) && f.type !== 'file' && shown.has(f.id) && !E.isEmpty(c.data[f.id]) && !(f.type === 'text' && c.data[f.id] === title(c)) && !f.derive?.field && !(t && !ui.act.mode && E.allowed(db, c, t).edit && E.editable(f, t.stage)));
   const says = c.log.filter(l => l.user && l.text && !l.ev && !l.void), files = E.filesOf(db, c), wait = c.tasks.find(x => x.status === 'open');
-  const state = c.status === 'returned' ? (c.pulled ? `已撤回，等${uname(c.by)}修改後重新送出` : `被${lastBack(c) ? uname(lastBack(c).user) : ''}${backWord(c)}，等${uname(c.by)}修正`) : c.status === 'done' ? `已核准（${when(c.log.at(-1).at)}）` : c.status === 'withdrawn' ? `已撤案（${when(c.log.findLast(l => l.type === 'withdraw').at)}），不再送簽，紀錄保留` : t ? (t.user !== ui.me ? `你代理${uname(t.user)}。` : '') + (back2(c, t) ? (coBack(c, t).length ? `✕ 會簽退回：${unames(coBack(c, t))}。所有單位都已處理完，由你決定下一步` : '會簽或加簽已回覆，回到你這裡決定') : isRet(c, t) ? `✕ ${lastBack(c) ? uname(lastBack(c).user) : ''}${backWord(c)}到你這裡：${t.name}` : `輪到你：${t.name}`) : `目前在${holding(c)}，已等 ${ago(wait ? since(wait) : c.at)}`;
-  return `<article>${btn('close', '返回', {}, 'back link')}<h1>${c.urgent ? URG + ' ' : ''}${esc(title(c))}</h1><p class="mute">${esc(uname(c.by))}於 ${when(c.at)} 送出，${esc(by(db.forms, c.form)?.name)}，${esc(c.no || '尚未編號')}</p>
-  <div class="state${live ? '' : ' end'}${coBack(c, t).length || isRet(c, t) ? ' warn' : ''} row"><b>${esc(state)}</b><span class="push"></span>${E.canPull(c, ui.me) ? btn('pull', '撤回修改', {}, '', 'title="拿回來修改後再送出；下一位開啟前都可以撤回"') : ''}${c.by === ui.me ? `${live ? btn('urgent', c.urgent ? '取消急件' : '設為急件', {}, 'link') : ''}${btn('again', '複製成新公文', { id: c.id }, 'link')}${live ? btn('wdask', '撤案', {}, 'link red', 'title="整案不再辦理，紀錄保留"') : ''}` : ''}${btn('prn', def.letter ? '放大公函或列印' : '列印版面', {}, 'link')}</div>
-  ${packBox(c)}<div class="doc"><div>${c.status === 'returned' && t ? '' : `${def.letter ? `${letterBox('case', ' cap', c.id)}<details><summary>欄位明細</summary>` : ''}<dl>${body.map(f => `<div class="${f.wide || ['textarea', 'table'].includes(f.type) ? 'wide' : ''}"><dt>${esc(f.label)}</dt><dd>${show(f, c.data[f.id])}</dd></div>`).join('')}</dl>${def.letter ? '</details>' : ''}`}
+  const state = c.status === 'returned' ? (c.pulled ? `已撤回，等${uname(c.by)}修改後重新送出` : `被${lastBack(c) ? uname(lastBack(c).user) : ''}${backWord(c)}，等${uname(c.by)}修正`) : c.status === 'done' ? `已核決（${when(c.log.at(-1).at)}）` : c.status === 'withdrawn' ? `已撤案（${when(c.log.findLast(l => l.type === 'withdraw').at)}），不再送簽，紀錄保留` : t ? (t.user !== ui.me ? `你代理${uname(t.user)}。` : '') + (back2(c, t) ? (coBack(c, t).length ? `✕ 會簽退回：${unames(coBack(c, t))}。所有單位都已處理完，由你決定下一步` : '會簽或加簽已回覆，回到你這裡決定') : isRet(c, t) ? `✕ ${lastBack(c) ? uname(lastBack(c).user) : ''}${backWord(c)}到你這裡：${t.name}` : `輪到你：${t.name}`) : `目前在${holding(c)}，已等 ${ago(wait ? since(wait) : c.at)}`;
+  return `<article><h1>${c.urgent ? URG + ' ' : ''}${esc(title(c))}</h1><p class="mute">${esc(uname(c.by))}於 ${when(c.at)} 送出，${esc(by(db.forms, c.form)?.name)}，${esc(c.no || '尚未編號')}</p>
+  <div class="state${t ? ' me' : ''}${coBack(c, t).length || isRet(c, t) ? ' warn' : ''} row"><b>${esc(state)}</b><span class="push"></span>${E.canPull(c, ui.me) ? btn('pull', '撤回修改', {}, '', 'title="拿回來修改後再送出；下一位開啟前都可以撤回"') : ''}${c.by === ui.me ? `${live ? btn('urgent', c.urgent ? '取消急件' : '設為急件', {}, 'link') : ''}${btn('again', '複製成新公文', { id: c.id }, 'link')}${E.canWithdraw(c, ui.me) ? btn('wdask', '撤案', {}, 'link red', 'title="整案不再辦理，紀錄保留"') : ''}` : ''}${btn('prn', def.letter ? '放大公函或列印' : '列印版面', {}, 'link')}</div>${c.by === ui.me && c.status === 'running' ? `<p class="mute" style="margin-top:-0.75rem">${E.canPull(c, ui.me) ? '要撤案，請先按「撤回修改」。' : '要修改或撤案，請目前的簽核人先退回。'}</p>` : ''}
+  ${advBox(c)}${packBox(c)}<div class="doc"><div>${c.status === 'returned' && t ? '' : `${def.letter ? `${letterBox('case', ' cap', c.id)}<details><summary>欄位明細</summary>` : ''}<dl>${body.map(f => `<div class="${f.wide || ['textarea', 'table'].includes(f.type) ? 'wide' : ''}"><dt>${esc(f.label)}</dt><dd>${show(f, c.data[f.id])}</dd></div>`).join('')}</dl>${def.letter ? '</details>' : ''}`}
   ${files.length ? `<div class="hd"><h2>附件</h2>${files.some(x => x.fid) ? btn('dlall', `全部下載（${files.filter(x => x.fid).length} 個）`) : ''}</div>${[...new Set(files.map(x => x.unit))].map(u => `<section class="files"><h3>${esc(unit(u)?.name || '未指定單位')}</h3><ul>${files.filter(x => x.unit === u).map(x => `<li>${x.fid ? btn('dl', esc(x.name), { fid: x.fid, n: x.name }, 'link', `aria-label="下載 ${esc(x.name)}"`) : esc(x.name)}<small>${x.doc ? esc(x.doc) + '，' : ''}${esc(uname(x.by))}，${when(x.at)}${x.fid ? '' : '，只有檔名，沒有檔案'}</small></li>`).join('')}</ul></section>`).join('')}` : ''}${rounds(c)}
   ${says.length ? `<h2>大家的意見</h2>${says.map(l => `<p class="say">${esc(l.text)}<small>${esc(lname(l))}，${verb(l)}，${when(l.at)}</small></p>`).join('')}` : ''}${t ? decide(c, t, def) : ''}</div>
-  <aside><h2>進度</h2>${progress(c)}<details><summary>完整紀錄</summary>${c.log.map(l => `<p class="mute" style="margin:0 0 6px">${when(l.at)} ${esc(l.user ? `${lname(l)}${verb(l)}` : l.type === 'skip' ? `略過「${l.name}」，${l.own ? ownSay(l) : '不符合啟用條件'}` : l.type === 'done' ? '結案' : `${l.name}：${l.text}`)}${l.changes?.length ? `，修改${esc(l.changes.join('、'))}` : ''}${l.void ? '（已撤回）' : ''}</p>`).join('')}</details></aside></div></article>`;
+  <aside><h2>進度</h2>${progress(c)}<details><summary>完整紀錄</summary>${c.log.map(l => `<p class="mute" style="margin:0 0 6px">${when(l.at)} ${esc(l.user ? `${lname(l)}${verb(l)}` : l.type === 'skip' ? `略過「${l.name}」，${l.own ? ownSay(l) : l.same ? `${uname(l.same)}剛簽過` : '不符合啟用條件'}` : l.type === 'done' ? '結案' : `${l.name}：${l.text}`)}${l.changes?.length ? `，修改${esc(l.changes.join('、'))}` : ''}${l.void ? '（已撤回）' : ''}</p>`).join('')}</details></aside></div></article>`;
 }
 /* 秘書室一次取得公文內容和附件，自行用 AI 預審 */
-const packBox = c => CasePack.canUse(db, c, ui.me) ? `<section class="box"><div class="hd"><h2>AI 預審用資料</h2>${btn('pack', '下載公文與附件')}</div><p class="mute" style="margin:0">一個 ZIP，內含公文內容、簽核意見和全部附件。機密公文交給 AI 前，請先確認符合規定。</p></section>` : '';
+const packBox = c => CasePack.canUse(db, c, ui.me) ? `<section class="box pk">${btn('pack', '下載公文與附件')}<small>供 AI 預審使用的 ZIP。機密公文交給 AI 前，請先確認符合規定。</small></section>` : '';
 const back2 = (c, t) => t.kind === 'recheck' || c.tasks.some(x => x.parent === t.id && ['done', 'returned'].includes(x.status));
 /* 每次會簽分開列出：誰發動、每個單位的結果與意見 */
 const rounds = c => (c.co || []).length ? `<h2>會簽</h2>${[...c.co].reverse().map(e => `<section class="round"><b>第 ${e.n} 次</b><small>${esc(uname(e.by))}發動，${when(e.at)}</small>${(n => n ? `<p style="margin:6px 0 0"><b class="ret">${n} 個單位退回</b></p>` : '')(e.units.filter(u => c.tasks.some(t => t.ev === e.n && t.unit === u && t.status === 'returned')).length)}${e.units.map(u => { const ts = c.tasks.filter(t => t.ev === e.n && t.unit === u), l = c.log.filter(l => l.ev === e.n && l.unit === u && l.user && l.text && !l.void), open = ts.find(t => ['open', 'waiting'].includes(t.status)), st = !ts.length ? (c.status === 'running' ? '依序等候' : '未送出') : open ? `處理中：${uname(open.user)}` : ts.some(t => t.status === 'returned') ? '✕ 退回' : ts.at(-1).status === 'cancelled' ? '已取消' : '已回覆'; return `<div class="cou"><span>${esc(unit(u)?.name || '已移除的單位')}</span><span class="${st === '✕ 退回' ? 'ret' : 'tag'}">${esc(st)}</span>${l.map(l => `<p>${esc(l.text)}<small>${esc(lname(l))}，${verb(l)}，${when(l.at)}</small></p>`).join('')}</div>`; }).join('')}</section>`).join('')}` : '';
-const yes = (c, t, data) => { const p = E.pending(db, { ...c, data }, t, user(t.user)); return t.kind === 'counter' || t.kind === 'opinion' || t.kind === 'added' ? '送出回覆' : p.length ? `同意，先送${unames(p)}會簽` : '同意'; };
+const yes = (c, t, data) => { const p = E.pending(db, { ...c, data }, t, user(t.user)); const n = signs(t.kind, t.user) ? '核准' : '送出'; return p.length ? `${n}，先送${unames(p)}會簽` : n; };
+/* 下一位：先選好系統建議的人，需要時再改。同一人有多個身分時只列一次 */
+const who1 = o => o.user ? `${esc(uname(o.user))}${(r => r.length ? `<small>${esc(r.join('、'))}</small>` : '')(o.roles.filter(x => x !== uname(o.user)))}` : o.end ? '全案核決，結案' : o.back ? `回到${esc(uname(o.back))}<small>發動會簽的人</small>` : o.wait ? '等其他單位回覆' : `進入下一關<small>${esc(o.stage)}：${esc(o.users.map(uname).join('、'))}</small>`;
+function nextBox(o) {
+  let l = null; try { l = E.nexts(db, o); } catch { return ''; } if (!l) return '';
+  const a = ui.act, v = a.nx === '*' || l.some(x => x.id === a.nx) ? a.nx : '', on = l.find(x => x.id === v), self = o.user || user(E.taskOf(db, by(db.cases, o.caseId), ui.me)?.user)?.id;
+  return `<div class="l" id="nxl">下一位</div><div class="seg nx" role="group" aria-labelledby="nxl">${l.map(x => btn('nx', who1(x), { v: x.id }, '', `aria-pressed="${v === x.id}"`)).join('')}${btn('nx', '自選<small>指定其他人</small>', { v: '*' }, '', `aria-pressed="${v === '*'}"`)}</div>${v === '*' ? `${pick('nxwho', people(db.users.filter(u => u.id !== self && u.id !== (o.caseId ? by(db.cases, o.caseId).by : self))), a.nxto, { t: 'nxto', one: 1 }, '輸入姓名、職稱或單位')}<small>指定的人簽完後，仍會接著送應簽的主管</small>` : on?.skip?.length ? `<small class="red">會略過${esc(on.skip.map(uname).join('、'))}，並記入簽核紀錄</small>` : ''}`;
+}
+const nextOf = () => { const a = ui.act; if (a.nx !== '*') return a.nx || undefined; if (!a.nxto) throw Error('請選擇要指定的下一位'); return a.nxto; };
 function decide(c, t, def) {
   const can = E.allowed(db, c, t), a = ui.act, at = can.revise ? 'submit' : t.stage, data = { ...c.data, ...a.data }, m = a.mode;
   const who = user(t.user), peers = db.users.filter(u => who.unit && u.unit === who.unit && u.id !== who.id && u.id !== ui.me), edit = (can.revise || can.edit) && def.fields.some(f => E.editable(f, at));
@@ -232,24 +248,28 @@ function decide(c, t, def) {
   if (m === 'counter') return `<section class="act"><h2>要會簽哪些單位？</h2>${pick('who2', units(), a.units, { t: 'units' }, '輸入單位名稱')}${note('想請對方確認什麼？可不填')}${go('counter', '送出會簽')}</section>`;
   if (m === 'entrust') { const k = mine().filter(x => mineT(x).user === ui.me).length; return `<section class="act"><h2>委託誰代理？</h2>${pick('who2', people(db.users.filter(u => u.id !== ui.me && u.id !== c.by)), a.to, { t: 'to', one: 1 }, '輸入姓名、職稱或單位')}<div class="seg">${[['one', '只有這件'], ['today', `今天的所有公文（目前 ${k} 件）`]].map(([v, n]) => btn('scope', n, { v }, '', `aria-pressed="${(a.scope || 'one') === v}"`)).join('')}</div><p class="mute" style="margin:0">委託後你仍可自己處理，也可以隨時收回。</p>${note('想交代什麼？可不填')}${go('entrust', '委託代理')}</section>`; }
   if (m === 'unproxy') return `<section class="act"><h2>把這件交還${esc(uname(t.user))}？</h2><p class="mute" style="margin:0">交還後你就不再代理這件公文，簽核進度不受影響。</p>${note('想說明什麼？可不填')}${go('unproxy', '退回代理')}</section>`;
-  if (can.revise) return `<section style="margin-top:1.25rem">${sheet({ ...def, fields: def.fields.filter(f => f.type !== 'file' || (f.id === E.docField(def) && E.docsOf(def, data).length)) }, E.derive(def, data), 'act', at)}<div style="margin-top:1.25rem">${att}</div><div class="act">${note('想說明改了什麼？可不填')}<div class="row">${btn('do', '重新送出', { t: 'revise' }, 'go')}</div></div></section>`;
+  if (can.revise) return `<section style="margin-top:1.25rem">${sheet({ ...def, fields: def.fields.filter(f => f.type !== 'file' || (f.id === E.docField(def) && E.docsOf(def, data).length)) }, E.derive(def, data), 'act', at)}<div style="margin-top:1.25rem">${att}</div><div class="act">${note('想說明改了什麼？可不填')}<div id="nxbox">${nextBox({ caseId: c.id, taskId: t.id, data: a.data })}</div><div class="row">${btn('do', '送出', { t: 'revise' }, 'go')}</div></div></section>`;
   const more = [can.back && ['back', '退回'], can.assign && peers.length && ['assign', '交給同事'], can.add && ['add', '先請人加簽'], can.counter && ['counter', '會簽其他單位']].filter(Boolean);
-  return `${form ? `<div class="box" style="margin-top:1.375rem">${form}</div>` : ''}<div style="margin-top:1.375rem">${att}</div><section class="act">${note('你的意見，可不填')}<div class="row">${btn('do', esc(yes(c, t, data)), { t: 'approve' }, 'go', 'id="yes"')}${more.map(([k, n]) => btn('mode', n, { m: k })).join('')}</div><div class="row">${t.user !== ui.me ? btn('mode', '退回代理', { m: 'unproxy' }, 'link') : t.ent ? `<small>已委託${esc(uname(t.ent))}代理</small>${btn('do', '收回委託', { t: 'recall' }, 'link')}` : btn('mode', '委託代理', { m: 'entrust' }, 'link')}</div></section>`;
+  return `${form ? `<div class="box" style="margin-top:1.375rem">${form}</div>` : ''}<div style="margin-top:1.375rem">${att}</div><section class="act">${note('你的意見，可不填')}<div id="nxbox">${nextBox({ caseId: c.id, taskId: t.id, data: a.data })}</div><div class="row">${btn('do', esc(yes(c, t, data)), { t: 'approve' }, 'go', 'id="yes"')}${more.map(([k, n]) => btn('mode', n, { m: k })).join('')}<span class="push"></span>${t.user !== ui.me ? btn('mode', '退回代理', { m: 'unproxy' }, 'link') : t.ent ? `<small>已委託${esc(uname(t.ent))}代理</small>${btn('do', '收回委託', { t: 'recall' }, 'link')}` : btn('mode', '委託代理', { m: 'entrust' }, 'link')}</div></section>`;
 }
 /* 每個人自己的核簽常用語；開頭三句是示範，可以改掉 */
 const myPhr = () => db.phr?.[ui.me] || ['同意', '如擬', '請補充說明後再送'];
-const rowsOf = (l, sub) => `<ul class="list">${l.map(c => `<li><button type="button" class="r" data-a="open" data-id="${c.id}"${ui.cs === c.id ? ' aria-current="true"' : ''}>${c.urgent ? URG : ''}<b>${esc(title(c))}</b><small>${sub(c)}</small></button></li>`).join('')}</ul>`;
-const split = (list, c) => `<div class="split${c ? ' has' : ''}"><div class="lst">${list}</div><div>${c ? paper(c) : ''}</div></div>`;
+/* 清單列出判斷要先看哪一件所需的資料；點選後公文使用整個內容區 */
+const rowsOf = (l, sub, self) => `<div class="lhd" aria-hidden="true"><span>主旨</span><span>編號與種類</span><span>申請人</span><span>目前在</span><span>${self ? '等你' : '停留'}</span></div><ul class="list">${l.map(c => { const t = (self && mineT(c)) || c.tasks.find(t => t.status === 'open'), x = sub(c); return `<li><button type="button" class="r" data-a="open" data-id="${c.id}"><span class="c1">${c.urgent ? URG + ' ' : ''}<b>${esc(title(c))}</b>${x ? `<small>${x}</small>` : ''}</span><span>${esc(c.no || '尚未編號')}<small>${esc(by(db.forms, c.form)?.name || '')}</small></span><span>${esc(uname(c.by))}<small>${esc(unit(user(c.by)?.unit)?.name || '')}</small></span><span>${t ? `${esc(t.name)}<small>${esc(self ? uname(t.user) : holding(c))}</small>` : CS[c.status]}</span><span>${t ? ago(since(t)) : day(c.log.at(-1).at)}${t && late(c, t) >= 0 ? '<small><b class="tag hot">逾期</b></small>' : ''}</span></button></li>`; }).join('')}</ul>`;
+/* 公文上方：回清單，或直接看清單裡的上一件、下一件 */
+function view(l, c) {
+  const i = l.findIndex(x => x.id === c.id), go = (n, t) => btn('open', t, { id: l[i + n]?.id || '', rep: 1 }, '', i < 0 || !l[i + n] ? 'disabled' : '');
+  return `${ui.prn ? '' : `<div class="row dbar noprint">${btn('close', '← 回清單')}<span class="push"></span>${i < 0 ? '' : `<small>第 ${i + 1} 件，共 ${l.length} 件</small>${go(-1, '上一件')}${go(1, '下一件')}`}</div>`}${paper(c)}`;
+}
 
 /* ---- 一般人員的頁面 ---- */
 const V = {};
 V.todo = () => {
-  const all = mine(), K = { urgent: ['急件', c => c.urgent], ret: ['退回', c => isRet(c, mineT(c)) || coBack(c, mineT(c)).length], late: ['逾期', c => late(c, mineT(c)) >= 0] }, cnt = Object.entries(K).map(([k, [n, f]]) => [k, n, all.filter(f).length]).filter(x => x[2]), td = cnt.some(x => x[0] === ui.td) ? ui.td : '', l = td ? all.filter(K[td][1]) : all; let c = by(db.cases, ui.cs);
-  if (!c && wide.matches && l.length) { c = l[0]; ui.cs = c.id; }
+  const all = mine(), K = { urgent: ['急件', c => c.urgent], ret: ['退回', c => isRet(c, mineT(c)) || coBack(c, mineT(c)).length], late: ['逾期', c => late(c, mineT(c)) >= 0], adv: ['幕僚意見', c => E.staffSays(db, c, ui.me).length] }, cnt = Object.entries(K).map(([k, [n, f]]) => [k, n, all.filter(f).length]).filter(x => x[2]), td = cnt.some(x => x[0] === ui.td) ? ui.td : '', l = td ? all.filter(K[td][1]) : all; const c = by(db.cases, ui.cs); if (c) return view(l, c);
   const hold = [...new Set(db.cases.flatMap(c => c.tasks.filter(t => t.status === 'open').map(t => uname(t.user))))];
-  if (!l.length && !c) return `<h1>都處理完了</h1><div class="empty"><p>目前沒有輪到你的公文。</p><div class="row">${btn('goto', '開新公文', { h: 'new' }, 'go')}${btn('goto', '查看我的公文', { h: 'track' })}</div>${hold.length ? `<p class="mute" style="margin-top:1.125rem">示範提示：待處理的公文在${esc(hold.join('、'))}，切換身分就能繼續。</p>` : ''}</div>`;
+  if (!l.length) return `<h1>都處理完了</h1><div class="empty"><p>目前沒有輪到你的公文。</p><div class="row">${btn('goto', '開新公文', { h: 'new' }, 'go')}${btn('goto', '查看我的公文', { h: 'track' })}</div>${hold.length ? `<p class="mute" style="margin-top:1.125rem">示範提示：待處理的公文在${esc(hold.join('、'))}，切換身分就能繼續。</p>` : ''}</div>`;
   const mineDep = db.deps.find(d => d.manual && d.user === ui.me && E.depOn(d, E.iso(Date.now())));
-  return split(`<h2>輪到我 ${all.length} 件</h2>${cnt.length ? `<div class="seg td">${[['', '全部', all.length], ...cnt].map(([k, n, x]) => btn('td', `${n} ${x}`, { v: k }, '', `aria-pressed="${td === k}"`)).join('')}</div>` : ''}${mineDep ? `<p class="mute">今天由${esc(uname(mineDep.to))}代理你的公文。${btn('depend', '結束代理', {}, 'link')}</p>` : ''}${rowsOf(l, c => { const t = mineT(c), no = t.user === ui.me && (t.declined || []).at(-1); const bk = isRet(c, t) && lastBack(c); return `${bk ? `${BACK} ${esc(uname(bk.user))}：${esc(cut(bk.text || ''))}。` : c.pulled && t.kind === 'revise' ? '你已撤回，待修改。' : ''}${coBack(c, t).length ? `${RET} ` : t.kind === 'recheck' ? '會簽都已同意，' : ''}${no ? `${esc(uname(no))}已退回代理，` : t.ent && t.user === ui.me ? `已委託${esc(uname(t.ent))}，` : ''}${esc(uname(c.by))}送出，等你 ${ago(since(t))}${t.user !== ui.me ? `，代理${esc(uname(t.user))}` : ''}${lateSay(c, t)}`; })}`, c);
+  return `<h1>輪到我 ${all.length} 件</h1>${cnt.length ? `<div class="seg td">${[['', '全部', all.length], ...cnt].map(([k, n, x]) => btn('td', `${n} ${x}`, { v: k }, '', `aria-pressed="${td === k}"`)).join('')}</div>` : ''}${mineDep ? `<p class="mute">今天由${esc(uname(mineDep.to))}代理你的公文。${btn('depend', '結束代理', {}, 'link')}</p>` : ''}${rowsOf(l, c => { const t = mineT(c), no = t.user === ui.me && (t.declined || []).at(-1); const bk = isRet(c, t) && lastBack(c); const adv = advTag(c, bk || coBack(c, t).length); return `${bk ? backTag(bk) : c.pulled && t.kind === 'revise' ? '你已撤回，待修改。' : ''}${coBack(c, t).length ? `${RET} ` : t.kind === 'recheck' ? '會簽都已同意，' : ''}${no ? `${esc(uname(no))}已退回代理，` : t.ent && t.user === ui.me ? `已委託${esc(uname(t.ent))}，` : ''}${t.user !== ui.me ? `代理${esc(uname(t.user))}。` : ''}${t.reminded ? `已提醒 ${t.reminded} 次` : ''}`.replace(/，$/, '') + (adv ? ` ${adv}` : ''); }, 1)}`;
 };
 const FL = () => (ui.fl ||= {});
 /* 只列出自己有權查閱的公文，再依條件篩選 */
@@ -261,13 +281,14 @@ function found() {
     && (!x.from || E.iso(c.at) >= x.from) && (!x.to || E.iso(c.at) <= x.to)
     && (!q || (title(c) + c.no + uname(c.by) + by(db.forms, c.form)?.name).toLowerCase().includes(q))).sort((a, b) => b.log.at(-1).at - a.log.at(-1).at);
 }
-const hits = l => `<p class="mute" role="status">找到 ${l.length} 件</p>${l.length ? rowsOf(l, c => { const t = c.tasks.find(t => t.status === 'open'); return `${unread(c) ? '<b class="tag hot" style="display:inline">新結果</b> ' : ''}${t && coBack(c, t).length ? `${RET} ` : ''}${c.status === 'running' ? `在${esc(holding(c))}，已等 ${ago(t ? since(t) : c.at)}${t ? lateSay(c, t) : ''}` : c.status === 'returned' ? `${c.pulled ? '已撤回，' : `${BACK} `}等${esc(uname(c.by))}修正` : CS[c.status]}`; }) : '<p class="mute">沒有符合的公文，請放寬條件。</p>'}`;
+const hits = l => `<p class="mute" role="status">找到 ${l.length} 件</p>${l.length ? rowsOf(l, c => { const t = c.tasks.find(t => t.status === 'open'); return `${unread(c) ? '<b class="tag hot" style="display:inline">新結果</b> ' : ''}${t && coBack(c, t).length ? `${RET} ` : ''}${c.status === 'returned' && !c.pulled ? (b => b ? backTag(b) : BACK)(lastBack(c)) : ''}${c.pulled && c.status === 'returned' ? '已撤回，待修改' : ''} ${advTag(c, (c.status === 'returned' && !c.pulled) || (t && coBack(c, t).length))}`.trim(); }) : '<p class="mute">沒有符合的公文，請放寬條件。</p>'}`;
 V.track = () => {
+  const open = by(db.cases, ui.cs); if (open) return view(found(), open);
   const all = db.cases.filter(c => E.canView(db, c, ui.me)), l = found(), x = FL(), n = Object.values(x).filter(Boolean).length, uq = f => [...new Set(all.map(f))].filter(Boolean);
-  const F = [['', '全部'], ['mine', '我送出的'], ['run', '進行中'], ['urgent', '急件'], ['returned', '退回修正'], ['done', '已核准'], ['withdrawn', '已撤案']];
+  const F = [['', '全部'], ['mine', '我送出的'], ['run', '進行中'], ['urgent', '急件'], ['returned', '退回修正'], ['done', '已核決'], ['withdrawn', '已撤案']];
   const s1 = (k, lab, items, none) => `<div><label for="fl-${k}">${lab}</label><select id="fl-${k}" data-fl="${k}">${opt(items, x[k], none)}</select></div>`, dt = (k, lab) => `<div><label for="fl-${k}">${lab}</label><input type="date" id="fl-${k}" data-fl="${k}" value="${esc(x[k])}"></div>`;
-  return split(`<h2>追蹤與查閱</h2><input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找主旨、編號或申請人" aria-label="搜尋公文"><div class="seg" style="margin:10px 0 0">${F.map(([k, n]) => btn('st', n, { v: k }, '', `aria-pressed="${ui.st === k}"`)).join('')}</div>
-  <details id="flt"${ui.flt ? ' open' : ''}><summary>更多條件${n ? `（已用 ${n} 項）` : ''}</summary><div class="flt">${s1('by', '申請人', uq(c => c.by).map(u => [u, uname(u)]), '不限')}${s1('unit', '申請單位', uq(c => user(c.by)?.unit).map(u => [u, unit(u)?.name || '']), '不限')}${s1('form', '公文種類', uq(c => c.form).map(f => [f, by(db.forms, f)?.name || '已刪除']), '不限')}${dt('from', '送出日期從')}${dt('to', '到')}${btn('flclear', '清除條件', {}, 'link')}</div></details><div id="hits">${hits(l)}</div>`, by(db.cases, ui.cs) || (wide.matches ? l[0] : null));
+  return `<h1>追蹤與查閱</h1><input id="q" type="search" style="max-width:32.5rem" data-ui="q" value="${esc(ui.q)}" placeholder="找主旨、編號或申請人" aria-label="搜尋公文"><div class="seg" style="margin:10px 0 0">${F.map(([k, n]) => btn('st', n, { v: k }, '', `aria-pressed="${ui.st === k}"`)).join('')}</div>
+  <details id="flt"${ui.flt ? ' open' : ''}><summary>更多條件${n ? `（已用 ${n} 項）` : ''}</summary><div class="flt">${s1('by', '申請人', uq(c => c.by).map(u => [u, uname(u)]), '不限')}${s1('unit', '申請單位', uq(c => user(c.by)?.unit).map(u => [u, unit(u)?.name || '']), '不限')}${s1('form', '公文種類', uq(c => c.form).map(f => [f, by(db.forms, f)?.name || '已刪除']), '不限')}${dt('from', '送出日期從')}${dt('to', '到')}${btn('flclear', '清除條件', {}, 'link')}</div></details><div id="hits">${hits(l)}</div>`;
 };
 const scenesOf = f => { const d = E.published(f), s = d?.scenes?.field && by(d.fields, d.scenes.field); return s?.options || []; };
 V.new = () => {
@@ -275,7 +296,7 @@ V.new = () => {
   if (!def) { const q = ui.q.trim().toLowerCase(); const list = db.forms.filter(f => E.published(f) && !f.off && (!q || (f.name + f.code + (f.desc || '') + (f.cat || '')).toLowerCase().includes(q) || scenesOf(f).some(x => x.toLowerCase().includes(q)))), cats = [...new Set(list.map(f => f.cat || '其他'))].sort((a, b) => (b === '一般公文') - (a === '一般公文') || (a === '其他') - (b === '其他')); return `<h1>你要辦什麼？</h1><input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="輸入關鍵字，例如 借用、人事" aria-label="搜尋公文種類" style="max-width:32.5rem;margin:0.5rem 0 1.375rem">${cats.map(cat => `${cats.length > 1 ? `<h2 class="cat">${esc(cat)}</h2>` : ''}<div class="cards">${list.filter(f => (f.cat || '其他') === cat).map(f => btn('fill', `<span><b>${esc(f.name)}</b><small>${esc(f.desc)}</small></span>${scenesOf(f).length && !ui.fill[f.id]?._ ? `<span class="tag">${scenesOf(f).length} 種情境</span>` : ''}${ui.fill[f.id]?._ ? '<span class="tag">有未送出的草稿</span>' : ''}`, { id: f.id }) + (q ? scenesOf(f).filter(x => x.toLowerCase().includes(q)).map(x => btn('fill', `<span><b>${esc(f.name)}：${esc(x)}</b><small>直接帶入這個情境</small></span>`, { id: f.id, scene: x })).join('') : '')).join('')}</div>`).join('') || '<p>找不到符合的公文。</p>'}`; }
   const d = prep(def, ui.fill[f.id] ||= {}), lt = def.letter; if (lt && ui.big) return letterPage();
   return `${btn('unfill', '選其他公文', {}, 'link')}<h1>${esc(f.name)}</h1><p class="mute">${esc(me().name)}，${esc(unit(me().unit)?.name || '未指定單位')}。內容會自動存成草稿。</p>${lt ? `<div class="row" style="margin-bottom:1.125rem">${E.kindOf(def, d) ? btn('ltdemo', '載入範例') : ''}<label class="drop fl"><input type="file" accept=".json" id="ltf" data-draft>匯入 eFormalDoc 草稿</label></div>` : ''}
-  <div class="doc${lt ? ' lt' : ''}"><div>${sheet(def, d, 'fill-' + f.id, 'submit')}<div class="f" style="margin-top:1.25rem"><div class="l">處理速度</div><div class="seg" role="group" aria-label="處理速度">${[['', '普通件'], ['1', '急件']].map(([k, n]) => btn('urg', n, { v: k }, '', `aria-pressed="${(d._u || '') === k}"`)).join('')}</div><small>急件會排在簽核人待辦的最前面${lt ? '，不會印在公函上' : ''}</small></div><p class="mute" id="autos" style="margin-top:1.125rem">${esc(autos(def, d))}</p><div class="row" style="margin-top:1.25rem">${btn('submit', '送出', {}, 'go')}${btn('clear', '清空重填', {}, 'link')}</div></div><aside>${lt ? `<div class="row"><h2>公函預覽</h2>${btn('big', '放大', {}, 'link push')}</div>${letterBox('fill', ' cap')}<div style="height:1.5rem"></div>` : ''}<h2>會經過這些人</h2><div id="plan">${route(f.id, d)}</div></aside></div>`;
+  <div class="doc${lt ? ' lt' : ''}"><div>${sheet(def, d, 'fill-' + f.id, 'submit')}<div class="f" style="margin-top:1.25rem"><div class="l">處理速度</div><div class="seg" role="group" aria-label="處理速度">${[['', '普通件'], ['1', '急件']].map(([k, n]) => btn('urg', n, { v: k }, '', `aria-pressed="${(d._u || '') === k}"`)).join('')}</div><small>急件會排在簽核人待辦的最前面${lt ? '，不會印在公函上' : ''}</small></div><p class="mute" id="autos" style="margin-top:1.125rem">${esc(autos(def, d))}</p><div id="nxbox" style="margin-top:1.25rem">${nextBox({ form: f.id, user: ui.me, data: d })}</div><div class="row" style="margin-top:1.25rem">${btn('submit', '送出', {}, 'go')}${btn('clear', '清空重填', {}, 'link')}</div></div><aside>${lt ? `<div class="row"><h2>公函預覽</h2>${btn('big', '放大', {}, 'link push')}</div>${letterBox('fill', ' cap')}<div style="height:1.5rem"></div>` : ''}<h2>會經過這些人</h2><div id="plan">${route(f.id, d)}</div></aside></div>`;
 };
 
 /* ---- 設計：在畫布上點選，在右側修改 ---- */
@@ -316,15 +337,21 @@ const condSay = (c, t) => c?.field ? `「${slotName(t, c.field)}」${E.OPS[c.op]
 function say(s, t) {
   const from = s.from === 'field' ? `「${slotName(t, s.field)}」` : s.type === 'counter' ? unames(s.units) || '（尚未指定單位）' : unit(s.unit)?.name || '（尚未指定單位）';
   const up = `${upTo(s.level)}${(s.rules || []).filter(r => r.field).map(r => `；${condSay(r, t)}時${Number(r.level) === 0 ? '不管制' : `到${lvName(r.level)}`}`).join('')}`;
-  const m = s.type === 'chain' ? `申請人的主管逐級簽核，${up}` : s.type === 'unit' ? `交給${from}的窗口，可自行處理或交給同事，再由主管逐級簽核，${up}` : s.type === 'counter' ? `送${from}${s.mode === 'serial' ? '依序' : '同時'}會簽${s.recheck !== false ? '，完成後回到發動會簽的主管確認' : ''}` : s.type === 'person' ? `由${user(s.user)?.name || '（尚未指定人員）'}簽核` : AU[s.action];
+  const m = s.type === 'chain' ? `申請人的主管逐級簽核，${up}` : s.type === 'unit' ? `交給${from}的窗口，可自行處理或交給同事，再由主管逐級簽核，${up}` : s.type === 'counter' ? `送${from}${s.mode === 'serial' ? '依序' : '同時'}會簽${s.recheck !== false ? '，完成後回到發動會簽的主管確認' : ''}` : s.type === 'person' ? s.from === 'field' ? `依${from}決定由誰簽核` : `由${user(s.user)?.name || '（尚未指定人員）'}簽核` : AU[s.action];
   return `${s.when?.field ? `${condSay(s.when, t)}時，` : ''}${m}${s.coField ? `。會簽單位由經辦建議，${s.coAt ? lvName(s.coAt) : '核決主管'}決定送出` : ''}${asks(s) ? `。會簽單位簽到：${coName(coOf(s))}` : ''}${s.skipOwn ? '。提案單位就是這個單位時略過' : ''}${s.offUnit === 'send' ? '。非該單位主管一律改送' : s.offUnit === 'allow' ? '。核決只看層級' : ''}`;
+}
+/* 依公文內容決定簽核人：每個選項對應單位主管（換人不必改）或特定人員 */
+function hostPick(s, t) {
+  const how = sel(s, 'from', '簽核人怎麼決定', [['fixed', '固定人員'], ['field', '依公文內容']], null, s.from || 'fixed'); if (s.from !== 'field') return how + sel(s, 'user', '由誰簽核', db.users.map(u => [u.id, u.name]), '選擇人員');
+  const f = by(t.slots, s.field), boss = id => db.users.find(u => u.unit === id && u.manager), l = [...db.units.filter(u => boss(u.id)).map(u => ['unit:' + u.id, `${u.name}主管（現任：${boss(u.id).name}）`]), ...db.users.map(u => ['user:' + u.id, `${u.name}（個人）`])];
+  return how + sel(s, 'field', '依哪一項資料', t.slots.filter(x => x.type === 'select').map(x => [x.id, x.label]), '選擇') + (f ? `<div><div class="l">每個選項由誰簽核</div><small>選單位主管時，換人後會自動改送新主管。</small>${(f.options || []).map((o, i) => `<div class="cond"><span>${esc(o)}</span><select id="${s.id}-ho${i}" aria-label="${esc(o)}由誰簽核" data-ho="${esc(o)}">${opt(l, s.hosts?.[o], '選擇簽核人')}</select></div>`).join('')}</div>` : '');
 }
 function stagePanel(s, t) {
   const lv = db.levels.map((n, i) => [i + 1, n]).slice(1), lv0 = s.type === 'unit' ? [...lv, [0, '不管制（完全不檢查層級）']] : lv, bt = (...k) => t.slots.filter(f => k.includes(f.type)).map(f => [f.id, f.label]), human = s.type !== 'auto';
   const us = () => `<div><div class="l">哪些單位</div>${pick(s.id + '-units', units(), s.units, { t: 'stage' }, '輸入單位名稱')}</div>`;
   const src = () => sel(s, 'from', '單位怎麼決定', [['fixed', '固定單位'], ['field', '依公文內容']]) + (s.from === 'field' ? sel(s, 'field', '依哪一項資料', bt(s.type === 'counter' ? 'units' : 'unit'), '選擇') : s.type === 'counter' ? us() : sel(s, 'unit', '單位', units(), '選擇單位'));
   return `<div class="row"><h2>修改關卡</h2>${btn('unsel', '完成', {}, 'push')}</div>${inp(s, 'name', '名稱')}${sel(s, 'type', '做什麼', Object.entries(ST))}
-  ${s.type === 'auto' ? sel(s, 'action', '自動處理', Object.entries(AU)) + (s.action === 'grant' ? sel(s, 'userField', '分送給哪些人', bt('users'), '不指定') + us() : '') : ''}${s.type === 'person' ? sel(s, 'user', '由誰簽核', db.users.map(u => [u.id, u.name]), '選擇人員') : ''}${['counter', 'unit'].includes(s.type) ? src() : ''}
+  ${s.type === 'auto' ? sel(s, 'action', '自動處理', Object.entries(AU)) + (s.action === 'grant' ? sel(s, 'userField', '分送給哪些人', bt('users'), '不指定') + us() : '') : ''}${s.type === 'person' ? hostPick(s, t) : ''}${['counter', 'unit'].includes(s.type) ? src() : ''}
   ${['chain', 'unit'].includes(s.type) ? `${sel(s, 'level', '通常簽到哪一級', lv0)}<div><div class="l">例外情況，第一條符合的生效</div>${(s.rules || []).map((r, i) => `<div class="cond">${cond(r, t.slots, 'rules', i)}<select id="${s.id}-rl${i}" aria-label="簽到" data-c="rules" data-i="${i}" data-p="level">${opt(lv0.map(([k, n]) => [k, k ? '簽到' + n : '不管制']), r.level)}</select>${btn('ruledel', '移除', { i }, 'link')}</div>`).join('')}${btn('ruleadd', '新增例外', {}, 'link')}</div>` : ''}
   <div><div class="l">什麼時候需要這一關</div><div class="cond">${cond(s.when, t.slots, 'when')}</div></div>
   ${asks(s) ? sel(s, 'coTo', '會簽單位簽到哪一級（各種公文可另外調整）', coOpts(), null, coOf(s)) : ''}
@@ -398,20 +425,30 @@ function askBiz(id, c) {
   $('dlg').innerHTML = `<h2 id="dlgh">${s ? '要更換業管單位嗎？' : c.off ? '要隱藏業管功能嗎？' : '要顯示業管功能嗎？'}</h2><p>「${esc(f.name)}」${s ? `的業管單位，由${esc(n(was))}改為${esc(n(c.unit))}` : c.off ? '的申請人將看不到業管單位欄位，流程也不經過業管單位' : '的申請人可以選擇需要審核的業管單位'}。之後送出的公文適用。</p><div class="row">${btn('bizok', '確定', { id, ...(s ? { stage: c.stage, unit: c.unit } : { off: c.off ? 1 : '' }) }, 'go')}${btn('nodlg', '取消', {}, 'link')}</div>`;
   if (!$('dlg').open) $('dlg').showModal();
 }
+/* 郵件通知：原型不寄信，先讓大家確認標題和內文。內容全是示範，不取用實際公文 */
+V.mail = () => {
+  const o = ui.ml ||= { ev: 'back', urgent: true, secret: true, says: false }, m = { event: o.ev, no: 'CGUOD1160100005', form: '簽呈', title: '擬請同意辦理研討會', secret: o.secret, urgent: o.urgent, back: { name: '文書組組長', text: '請補充經費來源。' }, says: o.says || o.ev === 'staff' ? [{ name: '主任秘書', text: '經費請先與主計室確認後再執行。' }] : [] }, x = Mail.build(m);
+  const c = (k, n, off) => `<label class="ck"><input type="checkbox" id="ml-${k}" data-ml="${k}"${o[k] || off ? ' checked' : ''}${off ? ' disabled' : ''}>${n}</label>`;
+  return `<h1>郵件通知</h1><p>原型沒有伺服器，不會寄信。這裡用示範內容預覽，先確認標題和內文；正式系統再接上寄信功能。</p>
+  <h2>什麼時候寄</h2><div class="scroll" style="margin-bottom:1.75rem"><table><thead><tr><th>時機</th><th>收件人</th><th>標題用語</th></tr></thead><tbody>${Object.values(Mail.EVENTS).map(([s, w, t]) => `<tr><td>${w}</td><td>${t}</td><td>${s}</td></tr>`).join('')}</tbody></table></div>
+  <h2>預覽</h2><div class="seg" role="group" aria-label="通知種類">${Object.entries({ turn: '輪到你', back: '退回', staff: '幕僚意見', late: '催辦', done: '已核決' }).map(([k, n]) => btn('mlev', n, { v: k }, '', `aria-pressed="${o.ev === k}"`)).join('')}</div><div class="checks" style="margin:0.5rem 0 1rem">${c('urgent', '急件')}${c('secret', '機密公文')}${c('says', '有幕僚意見', o.ev === 'staff')}</div>
+  <section class="mail" aria-label="郵件預覽"><p>${esc(x.subject)}</p>${Mail.html(m)}</section>
+  <p class="mute" style="margin-top:1rem">標題最多放兩個標籤，優先順序是退回、急件、幕僚意見。機密公文的郵件不放主旨、人名和意見。</p>`;
+};
 const roleNames = k => (db.roles?.[k] || []).map(u => unit(u)?.name).filter(Boolean).join('、') || '維護單位';
 /* 收件窗口：公文送到單位時由誰收 */
 V.windows = () => { const q = ui.q.trim().toLowerCase(); return `<h1>收件窗口</h1><p>公文送到單位時，先由收件窗口收件，再交給承辦人。修改只影響之後送到的公文；已經在原窗口手上的，仍由原窗口處理。</p><input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找單位" aria-label="搜尋單位" style="max-width:26.25rem;margin-bottom:1.5rem">
   <div class="scroll"><table><thead><tr><th>單位</th><th>收件窗口</th><th>狀態</th></tr></thead><tbody>${db.units.filter(u => !q || u.name.toLowerCase().includes(q)).map(u => { const l = db.users.filter(x => x.unit === u.id), w = l.find(x => x.window), m = l.find(x => x.manager); return `<tr><td><b>${esc(u.name)}</b><small style="display:block">${esc(unit(u.parent)?.name || '')}</small></td><td><select id="wn-${u.id}" data-win="${u.id}" aria-label="${esc(u.name)}的收件窗口"${l.length ? '' : ' disabled'}>${opt(l.map(x => [x.id, x.name]), w?.id, m ? `未指定，由${m.name}收件` : '未指定')}</select></td><td>${w || m ? '' : `<b class="ret">無人收件</b>`}</td></tr>`; }).join('')}</tbody></table></div>`; };
-/* 公文還原：只列已核准的公文。機密公文不顯示主旨，維護人員用編號核對 */
+/* 公文還原：只列已核決的公文。機密公文不顯示主旨，維護人員用編號核對 */
 const hideT = c => { const f = E.defOf(db, c).fields.find(E.isSecret); return f && c.data[f.id] === '機密' ? '（機密公文，不顯示主旨）' : title(c); };
 V.restore = () => {
   const run = ui.rs === 'run', q = ui.q.trim().toLowerCase(), at = c => run ? c.log.at(-1).at : c.log.findLast(l => l.type === 'done')?.at || 0, is = (c, r) => r ? ['running', 'returned'].includes(c.status) : c.status === 'done';
   const l = db.cases.filter(c => is(c, run) && (!q || [c.no, by(db.forms, c.form)?.name, uname(c.by), hideT(c)].join(' ').toLowerCase().includes(q))).sort((a, b) => at(b) - at(a));
-  return `<h1>公文還原</h1><p>特殊狀況時，把公文還原到前面任一關，從那一關重新處理。適用已核准的公文，以及下一位已經開啟、當事人無法自行撤回的公文。原本的簽核紀錄會保留，每次還原都記在「後台紀錄」。</p>
-  <div class="seg" style="margin-bottom:0.875rem">${[['', '已核准'], ['run', '簽核中']].map(([k, n]) => btn('rs', `${n} ${db.cases.filter(c => is(c, k === 'run')).length}`, { v: k }, '', `aria-pressed="${(ui.rs || '') === k}"`)).join('')}</div><input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找公文編號、種類或申請人" aria-label="搜尋公文" style="max-width:26.25rem;margin-bottom:1rem"><p class="mute" role="status">找到 ${l.length} 件${l.length > 50 ? '，只列最近 50 件' : ''}</p>
-  ${l.length ? `<div class="scroll"><table><thead><tr><th>公文</th><th>申請人</th><th>${run ? '目前在' : '核准時間'}</th><th></th></tr></thead><tbody>${l.slice(0, 50).map(c => `<tr><td><b>${esc(c.no || '尚未編號')}</b><small style="display:block">${esc(by(db.forms, c.form)?.name || '')}，${esc(hideT(c))}</small></td><td>${esc(uname(c.by))}</td><td${run ? '' : ' style="white-space:nowrap"'}>${run ? esc(holding(c)) : when(at(c))}</td><td>${E.restorePoints(db, c).length ? btn('rsask', '還原', { id: c.id }) : `<small>${c.undo && E.canPull(c, c.undo.user) ? `下一位還沒開啟，${esc(uname(c.undo.user))}可自行撤回` : '沒有更早的關卡'}</small>`}</td></tr>`).join('')}</tbody></table></div>` : '<p>沒有符合的公文。</p>'}`; };
+  return `<h1>公文還原</h1><p>特殊狀況時，把公文還原到前面任一關，從那一關重新處理。適用已核決的公文，以及下一位已經開啟、當事人無法自行撤回的公文。原本的簽核紀錄會保留，每次還原都記在「後台紀錄」。</p>
+  <div class="seg" style="margin-bottom:0.875rem">${[['', '已核決'], ['run', '簽核中']].map(([k, n]) => btn('rs', `${n} ${db.cases.filter(c => is(c, k === 'run')).length}`, { v: k }, '', `aria-pressed="${(ui.rs || '') === k}"`)).join('')}</div><input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找公文編號、種類或申請人" aria-label="搜尋公文" style="max-width:26.25rem;margin-bottom:1rem"><p class="mute" role="status">找到 ${l.length} 件${l.length > 50 ? '，只列最近 50 件' : ''}</p>
+  ${l.length ? `<div class="scroll"><table><thead><tr><th>公文</th><th>申請人</th><th>${run ? '目前在' : '核決時間'}</th><th></th></tr></thead><tbody>${l.slice(0, 50).map(c => `<tr><td><b>${esc(c.no || '尚未編號')}</b><small style="display:block">${esc(by(db.forms, c.form)?.name || '')}，${esc(hideT(c))}</small></td><td>${esc(uname(c.by))}</td><td${run ? '' : ' style="white-space:nowrap"'}>${run ? esc(holding(c)) : when(at(c))}</td><td>${E.restorePoints(db, c).length ? btn('rsask', '還原', { id: c.id }) : `<small>${c.undo && E.canPull(c, c.undo.user) ? `下一位還沒開啟，${esc(uname(c.undo.user))}可自行撤回` : '沒有更早的關卡'}</small>`}</td></tr>`).join('')}</tbody></table></div>` : '<p>沒有符合的公文。</p>'}`; };
 const AUDIT = { restore: '公文還原', biz: '業管單位', window: '收件窗口', role: '維護單位' };
-V.audit = () => { const l = [...(db.audit || [])].reverse(); return `<h1>後台紀錄</h1><p>公文還原，以及業管單位、收件窗口、維護單位的異動。只能查閱，不能修改或刪除。</p>${l.length ? `<div class="scroll"><table><thead><tr><th>時間</th><th>人員</th><th>類型</th><th>內容</th></tr></thead><tbody>${l.slice(0, 200).map(x => `<tr><td style="white-space:nowrap">${when(x.at)}</td><td>${esc(uname(x.user))}</td><td style="white-space:nowrap">${AUDIT[x.kind] || ''}</td><td>${x.no || x.form ? `<b>${esc([x.no, by(db.forms, x.form)?.name].filter(Boolean).join(' '))}</b><br>` : ''}${esc(x.text)}${x.reason ? `<br>原因：${esc(x.reason)}` : ''}${x.approvedAt ? `<small style="display:block">原核准時間 ${when(x.approvedAt)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p>目前沒有紀錄。</p>'}`; };
+V.audit = () => { const l = [...(db.audit || [])].reverse(); return `<h1>後台紀錄</h1><p>公文還原，以及業管單位、收件窗口、維護單位的異動。只能查閱，不能修改或刪除。</p>${l.length ? `<div class="scroll"><table><thead><tr><th>時間</th><th>人員</th><th>類型</th><th>內容</th></tr></thead><tbody>${l.slice(0, 200).map(x => `<tr><td style="white-space:nowrap">${when(x.at)}</td><td>${esc(uname(x.user))}</td><td style="white-space:nowrap">${AUDIT[x.kind] || ''}</td><td>${x.no || x.form ? `<b>${esc([x.no, by(db.forms, x.form)?.name].filter(Boolean).join(' '))}</b><br>` : ''}${esc(x.text)}${x.reason ? `<br>原因：${esc(x.reason)}` : ''}${x.approvedAt ? `<small style="display:block">原核決時間 ${when(x.approvedAt)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p>目前沒有紀錄。</p>'}`; };
 V.org = () => { const q = ui.q.trim().toLowerCase(), a = (u, p) => `id="${p}-${u.id}" data-org="users" data-id="${u.id}" data-p="${p}"`;
   return `<h1>單位與人員</h1><p>簽核人依單位、職級和主管身分自動找出，組織異動時改這裡，流程不必重做。收件窗口由${esc(roleNames('win'))}在「收件窗口」設定。</p>
   <section class="box" style="max-width:40rem"><h2>維護單位</h2><p>單位和所屬下級單位的人員都有權限。</p><div style="display:grid;gap:14px">${Object.entries({ sys: '單位與人員、公文還原、後台紀錄、業管單位', form: '設計表單與流程、發布公文、業管單位', win: '各單位的收件窗口' }).map(([k, x]) => `<div><div class="l">${E.ROLES[k]}<small style="display:block">${x}</small></div>${pick('role-' + k, units(), db.roles[k], { t: 'role', role: k }, '輸入單位名稱')}</div>`).join('')}</div></section><input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找人員或單位" aria-label="搜尋" style="max-width:26.25rem;margin-bottom:1.5rem">
@@ -423,13 +460,17 @@ function render() {
   E.remind(db);
   const f = document.activeElement?.id, p = page(), n = mine().length, un = db.cases.filter(unread).length;
   const badge = k => k === 'todo' && n ? `<span class="n">${n}</span>` : k === 'track' && un ? `<span class="n">${un}</span>` : '', a = (k, c = '') => `<a href="#${k}" class="${c}"${k === p ? ' aria-current="page"' : ''}>${NAV[k]}${badge(k)}</a>`;
-  $('side').innerHTML = `<div class="brand"><b>CGU AGE <i class="tag hot">測試版</i></b><small>長庚大學電子簽核系統</small></div>${a('new', p === 'new' ? '' : 'new')}${a('todo')}${a('track')}${adm().length ? `<p>管理</p>${adm().map(k => a(k)).join('')}` : ''}<div class="fs" role="group" aria-label="字體大小">${btn('size', 'A−', { d: -1 }, '', `aria-label="縮小字體"${size === SIZES[0] ? ' disabled' : ''}`)}<select id="fsz" aria-label="字體大小">${opt(SIZES.map(n => [n, n === 16 ? '16 預設' : `${n} px`]), size)}</select>${btn('size', 'A＋', { d: 1 }, '', `aria-label="放大字體"${size === SIZES.at(-1) ? ' disabled' : ''}`)}</div><div class="who"><span>示範身分</span><select id="who" aria-label="示範身分">${opt(db.users.map(u => [u.id, u.name]), ui.me)}</select></div>`;
+  $('side').innerHTML = `<div class="brand"><b>CGU AGE <i class="tag">測試版</i></b><small>長庚大學電子簽核系統</small></div>${btn('nav', '‹ 收起選單', { v: 1 }, 'link navx', 'id="navoff"')}${a('new', p === 'new' ? '' : 'new')}${a('todo')}${a('track')}${adm().length ? `<p>管理</p>${adm().map(k => a(k)).join('')}` : ''}<div class="fs" role="group" aria-label="字體大小">${btn('size', 'A−', { d: -1 }, '', `aria-label="縮小字體"${pt === SIZES[0] ? ' disabled' : ''}`)}<select id="fsz" aria-label="字體大小">${opt(SIZES.map(n => [n, n === 14 ? '14 號 預設' : `${n} 號`]), pt)}</select>${btn('size', 'A＋', { d: 1 }, '', `aria-label="放大字體"${pt === SIZES.at(-1) ? ' disabled' : ''}`)}</div><div class="who"><span>示範身分</span><select id="who" aria-label="示範身分">${opt(db.users.map(u => [u.id, u.name]), ui.me)}</select></div>`;
   $('tabs').innerHTML = ['todo', 'new', 'track', ...adm()].map(k => `<a href="#${k}"${k === p ? ' aria-current="page"' : ''}>${NAV[k].replace('公文', k === 'new' ? '公文' : '').replace('與查閱', '').replace('單位與', '')}${badge(k)}</a>`).join('');
-  $('main').innerHTML = (err ? `<div class="err" role="alert"><ul>${err.split('；').map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '') + (E.hasRole(db, ui.me, 'form') ? numWarn() : '') + V[p]() + `<footer><p><b>CGU Approval &amp; Governance Engine</b><br>Electronic Document &amp; Form Approval System</p><p>這是測試版原型，不是校方正式系統。單位、人員與公文內容都是示範，資料只存在這個瀏覽器，請勿輸入真實公文或個資。${ui.ask === 'reset' ? `會清除所有修改。${btn('reset', '確定還原', {}, 'link red')}${btn('noask', '取消', {}, 'link')}` : btn('ask', '還原示範資料', {}, 'link')}</p></footer>`;
+  $('main').innerHTML = `<div class="navbar noprint">${btn('nav', `☰ 選單${n ? ` <span class="n" aria-label="待辦 ${n} 件">${n}</span>` : ''}`, { v: 0 }, '', 'id="navon" aria-label="展開選單"')}</div>` + (err ? `<div class="err" role="alert"><ul>${err.split('；').map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '') + (E.hasRole(db, ui.me, 'form') ? numWarn() : '') + V[p]() + `<footer><p><b>CGU Approval &amp; Governance Engine</b><br>Electronic Document &amp; Form Approval System</p><p>這是測試版原型，不是校方正式系統。單位、人員與公文內容都是示範，資料只存在這個瀏覽器，請勿輸入真實公文或個資。${ui.ask === 'reset' ? `會清除所有修改。${btn('reset', '確定還原', {}, 'link red')}${btn('noask', '取消', {}, 'link')}` : btn('ask', '還原示範資料', {}, 'link')}</p></footer>`;
   if (f) $(f)?.focus({ preventScroll: true });
-  mount(); save();
+  lastPage = p; mount(); save();
 }
 const top0 = () => scrollTo(0, 0);
+/* 回到清單原本的位置；篩選條件不變 */
+function toList() { const y = ui.sy || 0; ui.cs = null; ui.prn = 0; ui.act = {}; if (history.state?.cs) history.replaceState(null, ''); setTimeout(() => scrollTo(0, y)); }
+addEventListener('popstate', e => { if (lastPage !== page()) return; ui.cs = e.state?.cs || null; ui.prn = 0; ui.act = {}; render(); if (!ui.cs) scrollTo(0, ui.sy || 0); });
+let lastPage = '';
 function touch(t = ed()) { undo.push(JSON.stringify(t)); if (undo.length > 60) undo.shift(); ui.json = ''; return t; }
 const go = h => { if (location.hash.slice(1) === h) render(); else location.hash = h; };
 /* 附件內容另外存放：選檔時先記下代號，送出後再寫進公文的附件清單 */
@@ -462,21 +503,24 @@ function confirmOff(o) {
   if (!$('dlg').open) $('dlg').showModal();
 }
 const A = {
-  size: d => setSize(size + Number(d.d)),
-  goto: d => { ui.cs = null; location.hash = d.h; }, open: d => { ui.prn = 0; ui.cs = d.id; ui.act = {}; ui.seen[ui.me + d.id] = Date.now(); opened(); top0(); }, td: d => { ui.td = d.v; ui.cs = null; }, close: () => { ui.cs = null; ui.prn = 0; }, st: d => { ui.st = d.v; ui.cs = null; }, flclear: () => { ui.fl = {}; ui.cs = null; }, prn: d => { ui.prn = Number(d.v) || 1; ui.full = false; top0(); }, unprn: () => { ui.prn = 0; }, print: () => { const c = by(db.cases, ui.cs), o = document.title; document.title = Letter.fileName(c ? title(c) : (ui.fill[ui.apply] || {}).a1) || o; try { window.print(); } finally { document.title = o; } },
+  mlev: d => { ui.ml.ev = d.v; },
+  size: d => setSize(SIZES[SIZES.indexOf(pt) + Number(d.d)]),
+  nav: d => { navOff = d.v === '1'; try { localStorage.setItem(NKEY, navOff ? '1' : ''); } catch {} fit(); setTimeout(() => $(navOff ? 'navon' : 'navoff')?.focus({ preventScroll: true })); },
+  goto: d => { ui.cs = null; location.hash = d.h; }, open: d => { if (!ui.cs) ui.sy = scrollY; history[d.rep || ui.cs ? 'replaceState' : 'pushState']({ cs: d.id }, ''); ui.prn = 0; ui.cs = d.id; ui.act = {}; ui.seen[ui.me + d.id] = Date.now(); opened(); top0(); }, td: d => { ui.td = d.v; ui.cs = null; }, close: () => toList(), st: d => { ui.st = d.v; ui.cs = null; }, flclear: () => { ui.fl = {}; ui.cs = null; }, prn: d => { ui.prn = Number(d.v) || 1; ui.full = false; top0(); }, unprn: () => { ui.prn = 0; }, print: () => { const c = by(db.cases, ui.cs), o = document.title; document.title = Letter.fileName(c ? title(c) : (ui.fill[ui.apply] || {}).a1) || o; try { window.print(); } finally { document.title = o; } },
   big: () => { ui.big = 1; top0(); }, small: () => { ui.big = 0; top0(); }, ltm: d => { LT().mode = d.v; },
   phrase: (d, el) => { const x = $(d.t), n = x.selectionStart || x.selectionEnd ? x.selectionStart : x.value.length; x.setRangeText(d.v, n, Math.max(n, x.selectionEnd), 'end'); x.dispatchEvent(new Event('input', { bubbles: true })); const at = x.selectionStart; setTimeout(() => { const y = $(d.t); y?.focus({ preventScroll: true }); y?.setSelectionRange(at, at); }); },
   ltdemo: () => { const def = curDef(ui.apply), b = ui.fill[ui.apply], s = def.letter.demo[E.kindOf(def, b)] || {}; if (E.kindOf(def, b) === 'contact') b.l1 ||= '發文與回文'; for (const k in s) if (E.isEmpty(b[k])) b[k] = s[k]; b._ = 1; toast('已帶入範例，只填了空白的欄位'); },
-  fill: d => { if (d.scene) { const b = (ui.fill[d.id] ||= {}); b[E.published(by(db.forms, d.id)).scenes.field] = d.scene; b._ = 1; } ui.apply = d.id; ui.big = 0; ui.q = ''; bad = []; top0(); }, unfill: () => { ui.apply = null; ui.big = 0; }, clear: () => { delete ui.fill[ui.apply]; bad = []; },
-  submit: () => { const f = by(db.forms, ui.apply), def = E.published(f), d = prep(def, ui.fill[f.id] ||= {}); if (fails(def, d, 'submit', 'fill-' + f.id)) return; const { _, _p, _u, ...data } = d, r = E.submit(db, f.id, ui.me, { ...data, ...(_u ? { _urgent: true } : {}) }); done(r, '已送出'); prev = null; toast(E.canPull(by(db.cases, r.id), ui.me) ? '已送出。下一位開啟前，可以按「撤回修改」' : '已送出'); delete ui.fill[f.id]; ui.apply = null; ui.next = r.id; ui.st = ''; location.hash = 'track'; top0(); },
+  fill: d => { if (d.scene) { const b = (ui.fill[d.id] ||= {}); b[E.published(by(db.forms, d.id)).scenes.field] = d.scene; b._ = 1; } ui.apply = d.id; ui.act = {}; ui.big = 0; ui.q = ''; bad = []; top0(); }, unfill: () => { ui.apply = null; ui.big = 0; }, clear: () => { delete ui.fill[ui.apply]; bad = []; },
+  submit: () => { const f = by(db.forms, ui.apply), def = E.published(f), d = prep(def, ui.fill[f.id] ||= {}); if (fails(def, d, 'submit', 'fill-' + f.id)) return; const { _, _p, _u, ...data } = d, r = E.submit(db, f.id, ui.me, { ...data, ...(_u ? { _urgent: true } : {}), _next: nextOf() }); done(r, '已送出'); prev = null; toast(E.canPull(by(db.cases, r.id), ui.me) ? '已送出。下一位開啟前，可以按「撤回修改」' : '已送出'); delete ui.fill[f.id]; ui.apply = null; ui.next = r.id; ui.st = ''; location.hash = 'track'; top0(); },
   again: d => { const c = by(db.cases, d.id), f = by(db.forms, c.form); if (!f || f.off || !E.published(f)) throw Error((f?.off && f.offNote) || '這種公文目前沒有開放申請'); ui.fill[f.id] = { ...E.copy(db, c.id, ui.me), _: 1 }; ui.apply = f.id; location.hash = 'new'; top0(); toast('已帶入上次內容，附件要重新選，機密程度已回到預設'); },
+  nx: d => { ui.act.nx = d.v; if (d.v !== '*') delete ui.act.nxto; else setTimeout(() => $('nxwho')?.focus({ preventScroll: true })); },
   mode: d => { ui.act.mode = d.m; delete ui.act.to; delete ui.act.units; delete ui.act.scope; if (d.m) setTimeout(() => $(['back', 'unproxy'].includes(d.m) ? 'cm' : 'who2')?.focus({ preventScroll: true })); }, to: d => { ui.act.to = d.v; }, scope: d => { ui.act.scope = d.v; }, depend: () => { db.deps = db.deps.filter(d => !(d.manual && d.user === ui.me)); toast('已結束代理'); }, full: d => { ui.full = d.v === '1'; },
   do: d => { const c = by(db.cases, ui.cs), t = c && mineT(c), a = ui.act; if (!t) throw Error('這件公文已經處理過了'); const def = E.defOf(db, c), at = t.kind === 'revise' ? 'submit' : t.stage;
     if ((d.t === 'revise' || (d.t === 'approve' && E.allowed(db, c, t).edit)) && fails(def, E.derive(def, { ...c.data, ...a.data }), at, 'act')) return;
-    let r; try { r = E.act(db, c.id, t.id, ui.me, { type: d.t, comment: a.comment, data: a.data, units: a.units, files: a.files, scope: a.scope, to: d.t === 'back' ? a.to || 'applicant' : a.to, decide: d.dec, sendTo: $('dlgto')?.value || d.to }); } catch (x) { if (!x.off) throw x; return confirmOff(x.off); }
+    let r; try { r = E.act(db, c.id, t.id, ui.me, { type: d.t, comment: a.comment, data: a.data, units: a.units, files: a.files, scope: a.scope, to: d.t === 'back' ? a.to || 'applicant' : a.to, next: d.dec || !['approve', 'revise'].includes(d.t) ? undefined : nextOf(), decide: d.dec, sendTo: $('dlgto')?.value || d.to }); } catch (x) { if (!x.off) throw x; return confirmOff(x.off); }
     $('dlg').close(); $('dlg').innerHTML = '';
-    done(r, d.dec === 'send' ? { approve: '已改送核決' } : { approve: '已送出', revise: '已重新送出', back: '已退回', assign: '已交給同事', add: '已請人加簽', counter: '已送會簽', entrust: '已委託代理', recall: '已收回委託', unproxy: '已退回代理' }[d.t]);
-    if (page() === 'todo' && !['entrust', 'recall'].includes(d.t)) { ui.cs = null; top0(); } },
+    done(r, d.dec === 'send' ? { approve: '已改送核決' } : { approve: signs(t.kind, t.user) ? '已核准' : '已送出', revise: '已送出', back: '已退回', assign: '已交給同事', add: '已請人加簽', counter: '已送會簽', entrust: '已委託代理', recall: '已收回委託', unproxy: '已退回代理' }[d.t]);
+    if (!['entrust', 'recall'].includes(d.t)) toList(); },
   sample: (d, el) => { const k = el.closest('[data-form]').dataset.form, c = k === 'act' && by(db.cases, ui.cs), def = c ? E.defOf(db, c) : curDef(k.slice(5)), b = bag(k); b[d.id] = E.sample(db, def, c ? { ...c.data, ...b } : b, d.id); if (b._p?.[d.id]) Object.assign(b._p[d.id], { mine: false, at: b[def.scenes.field] || '' }); },
   filedel: d => { if (d.need) { const b = bag(d.k), n = 'need:' + d.f; if (d.k === 'act') seed(n); b[n] = { ...b[n], [d.need]: b[n][d.need].filter((_, i) => i !== Number(d.i)) }; b._ = 1; } else if (d.act) ui.act.files.splice(d.i, 1); else { if (d.k === 'act') seed(d.f); const b = bag(d.k); b[d.f] = [].concat(b[d.f]).filter((_, i) => i !== Number(d.i)); b._ = 1; } },
   nodlg: () => { $('dlg').close(); $('dlg').innerHTML = ''; },
@@ -498,7 +542,7 @@ const A = {
   rsok: d => { let r; try { r = E.restore(db, d.id, ui.me, $('rspt').value, $('rswhy').value); } catch (x) { $('rserr').textContent = x.message; return; } $('dlg').close(); $('dlg').innerHTML = ''; setDb(r.db); toast('已還原，並記在後台紀錄'); },
   bizoff: d => askBiz(d.id, { off: !!d.v }),
   bizok: d => { $('dlg').close(); $('dlg').innerHTML = ''; setDb(E.setBiz(db, d.id, ui.me, 'stage' in d ? { stage: d.stage, unit: d.unit } : { off: !!d.off })); toast('已更新，之後送出的公文適用'); },
-  wdask: () => { const c = viewing(); $('dlg').innerHTML = `<h2 id="dlgh">確定要撤案，整件不再辦理嗎？</h2>${E.canPull(c, ui.me) ? '<p>只是要修改內容，請取消，改按「撤回修改」。</p>' : ''}<p>「${esc(title(c))}」會停止簽核，並從所有人的待辦移除。公文、編號和簽核紀錄都會保留，可在「追蹤與查閱」找到。撤案後不能恢復，要再辦請複製成新公文。</p><label for="wdr">撤案原因，可不填。看得到這件公文的人都會看到</label><textarea id="wdr" maxlength="500"></textarea><div class="row">${btn('withdraw', '確定撤案', {}, 'go')}${btn('nodlg', '取消', {}, 'link')}</div>`; if (!$('dlg').open) $('dlg').showModal(); },
+  wdask: () => { const c = viewing(); $('dlg').innerHTML = `<h2 id="dlgh">確定要撤案，整件不再辦理嗎？</h2><p>只是要修改內容，請取消，改好後再送出。</p><p>「${esc(title(c))}」會停止簽核，並從你的待辦移除。公文、編號和簽核紀錄都會保留，可在「追蹤與查閱」找到。撤案後不能恢復，要再辦請複製成新公文。</p><label for="wdr">撤案原因，可不填。看得到這件公文的人都會看到</label><textarea id="wdr" maxlength="500"></textarea><div class="row">${btn('withdraw', '確定撤案', {}, 'go')}${btn('nodlg', '取消', {}, 'link')}</div>`; if (!$('dlg').open) $('dlg').showModal(); },
   withdraw: () => { const why = $('wdr')?.value; $('dlg').close(); $('dlg').innerHTML = ''; done(E.withdraw(db, ui.cs, ui.me, why), '已撤案'); prev = null; toast('已撤案，紀錄保留在「追蹤與查閱」'); if (page() === 'todo') { ui.next = ui.cs; location.hash = 'track'; } top0(); },
   pull: () => { const id = ui.cs, c0 = by(db.cases, id), old = c0.undo?.was && c0.log.slice(c0.undo.n).find(l => l.user)?.text; done(E.pull(db, id, ui.me), '已撤回，可以修改後再送出'); if (old) ui.act.comment = old; if (mineT(by(db.cases, id))) { ui.next = id; if (page() === 'todo') { ui.cs = id; delete ui.next; } else { ui.keep = old || ''; location.hash = 'todo'; } } top0(); },
   urgent: () => { const on = !by(db.cases, ui.cs).urgent; done(E.urgent(db, ui.cs, ui.me, on), on ? '已設為急件' : '已取消急件'); }, urg: d => { const b = ui.fill[ui.apply] ||= {}; b._u = d.v; b._ = 1; },
@@ -537,9 +581,9 @@ const A = {
   ask: () => { ui.ask = 'reset'; }, noask: () => { ui.ask = ''; }, reset: () => { S = { db: makeSeed(), ui: freshUi() }; bind(); undo = []; ui.cs = null; Files.clear().catch(() => {}); toast('已還原示範資料'); }
 };
 document.addEventListener('mousedown', e => { if (e.target.closest('.pick ul')) e.preventDefault(); });
-/* 點開公文，或在公文上操作，才算已開啟；寬螢幕自動顯示的第一件不算 */
+/* 點開公文，或在公文上操作，才算已開啟 */
 function opened() { const c = by(db.cases, ui.cs), t = c && mineT(c); if (t && !t.read) { t.read = Date.now(); save(); } }
-for (const ev of ['pointerdown', 'focusin', 'input']) document.addEventListener(ev, e => { if (e.target.closest?.('.split article') && !e.target.closest('[data-a=pull],[data-a=close]')) opened(); }, true);
+for (const ev of ['pointerdown', 'focusin', 'input']) document.addEventListener(ev, e => { if (e.target.closest?.('main article') && !e.target.closest('[data-a=pull],[data-a=close]')) opened(); }, true);
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return; err = ''; last = '';
   if (b.dataset.a !== 'deltpl' && ui.ask !== 'reset') ui.ask = '';
@@ -558,6 +602,7 @@ function refresh(k, id) {
   document.querySelectorAll(`[data-form="${k}"] [data-pre]`).forEach(x => { const h = preHtml(def, data, x.dataset.pre); if (x.innerHTML !== h) x.innerHTML = h; });
   document.querySelectorAll(`[data-form="${k}"] [data-box]`).forEach(b => { const f = by(def.fields, b.dataset.box); b.hidden = !shown.has(f.id) || E.locked(f, data); });
   if (def.letter) { const tp = E.tips(def, data); document.querySelectorAll(`[data-form="${k}"] [data-tip]`).forEach(x => { x.textContent = tp[x.dataset.tip] || ''; }); remount(); }
+  if ($('nxbox')) $('nxbox').innerHTML = act ? nextBox({ caseId: c.id, taskId: mineT(c).id, data: ui.act.data }) : page() === 'new' ? nextBox({ form: k.slice(5), user: ui.me, data }) : '';
   if (!act && $('plan')) $('plan').innerHTML = route(k.slice(5), data, page() === 'new' ? undefined : def);
   if (!act && $('autos')) $('autos').textContent = autos(def, data);
   const n = bad.findIndex(b => b.id === id); if (n >= 0) { bad.splice(n, 1); const x = document.querySelector(`[data-box="${id}"].bad`); x?.classList.remove('bad'); x?.querySelector('.e')?.remove(); }
@@ -583,6 +628,7 @@ document.addEventListener('input', e => {
   else if (d.fl) { FL()[d.fl] = v; ui.cs = null; $('hits').innerHTML = hits(found()); }
   else if (d.bizf) askBiz(d.bizf, { stage: d.stage, unit: v });
   else if (d.win) { const w = db.users.find(x => x.unit === d.win && x.window), n = w ? db.cases.flatMap(c => c.tasks).filter(t => t.status === 'open' && t.user === w.id).length : 0; try { setDb(E.setWindow(db, ui.me, d.win, v)); err = ''; toast(n ? `已更新。${w.name}手上還有 ${n} 件，仍由原窗口處理` : '已更新'); } catch (x) { err = x.message; top0(); } render(); }
+  else if (d.ml) { ui.ml[d.ml] = v; render(); }
   else if (d.rem) db.remind[d.rem] = v;
   else if (d.act) ui.act[d.act] = v;
   else if (d.meta) { if (last !== t.id) touch(); ed()[d.meta] = v; document.querySelector('.top h1').textContent = v; }
@@ -606,9 +652,10 @@ document.addEventListener('input', e => {
     else if ('sfl' in d) sc.files = v.split('\n').map(x => x.trim()).filter(Boolean);
     else if (v.trim() && !src.options.includes(v.trim())) { const n = v.trim(); src.options[src.options.indexOf(name)] = n; t0.scenes.items[n] = sc; delete t0.scenes.items[name]; if (t0.letter?.kinds[name]) { t0.letter.kinds[n] = t0.letter.kinds[name]; delete t0.letter.kinds[name]; } t0.fields.forEach(f => { if (f.off) f.off = f.off.map(x => x === name ? n : x); if (f.derive?.field === src.id && name in (f.derive.map || {})) { f.derive.map[n] = f.derive.map[name]; delete f.derive.map[name]; } for (const c of [f.showIf, f.showIf?.and]) if (c?.field === src.id && c.value === name) c.value = n; }); const b = document.querySelector('.seg [data-a=scene][aria-pressed=true]'); if (b) b.textContent = n; }
   }
-  else if (ui.sel && (d.p || d.dm != null || 'df' in d) && ed()) {
+  else if (ui.sel && (d.p || d.dm != null || d.ho != null || 'df' in d) && ed()) {
     const o = by(list(last === t.id && typing ? ed() : touch()), ui.sel);
     if ('df' in d) { if (v) o.derive = { field: v, map: {} }; else delete o.derive; }
+    else if (d.ho != null) { o.hosts ||= {}; if (v) o.hosts[d.ho] = v; else delete o.hosts[d.ho]; }
     else if (d.dm != null) { if (v) o.derive.map[d.dm] = v; else delete o.derive.map[d.dm]; }
     else if (d.c) { const c = d.c === 'rules' ? o.rules[d.i] : d.i === 'and' ? (o[d.c].and ||= { field: '', op: 'eq', value: '' }) : (o[d.c] ||= { field: '', op: 'eq', value: '' }); c[d.p] = v; if (d.p === 'field') c.value = ''; if (d.c !== 'rules' && !c.field) { if (d.i === 'and') delete o[d.c].and; else delete o[d.c]; } }
     else if (d.p === 'label' && !isFlow()) { E.relabel(ed(), o.label, v); o.label = v; }

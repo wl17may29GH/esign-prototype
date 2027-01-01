@@ -87,7 +87,7 @@
     r = E.submit(r.db, 'froom', 'u1', { b1: '新生說明會彩排', b2: '', b3: '60', b4: ['投影機'], b5: [['A101', '13:00', '17:00']], ...{ b2: '2027-01-08' } });
     r.db.now = t0 + 40 * H;
     r.db = root.demoOffUnit(r.db); r.db.now = t0 + 42 * H; r.db = root.demoCo(r.db); r.db.demo2 = r.db.demo3 = r.db.demo4 = true;
-    r.db = root.demoLevel(root.demoSplit(r.db)); r.db.demo5 = r.db.demo6 = true; r.db = root.demoLetter(r.db); r.db.demo7 = true; r.db = root.demoOwn(r.db); r.db.demo8 = true; r.db = root.demoGen(r.db); r.db.demo9 = true; r.db = root.demoSecret(r.db); r.db.demo10 = r.db.demo11 = true; r.db = root.demoBiz(r.db); r.db.demo12 = true; r.db = root.demoRoles(r.db); r.db.demo13 = true;
+    r.db = root.demoLevel(root.demoSplit(r.db)); r.db.demo5 = r.db.demo6 = true; r.db = root.demoLetter(r.db); r.db.demo7 = true; r.db = root.demoOwn(r.db); r.db.demo8 = true; r.db = root.demoGen(r.db); r.db.demo9 = true; r.db = root.demoSecret(r.db); r.db.demo10 = r.db.demo11 = true; r.db = root.demoBiz(r.db); r.db.demo12 = true; r.db = root.demoRoles(r.db); r.db.demo13 = r.db.demo14 = true;
     return r.db;
   };
   /* 請購單：種類、主旨格式、說明重點、應附文件、經費別與核決層級依秘書室「公文」網頁和請購單範例頁（2026-12-30 讀取）整理，文字經過改寫。
@@ -280,6 +280,10 @@
   root.demoGen = function (db0, only) {
     const E = root.Engine; let db = structuredClone(db0); const has = (k, id) => !!E.by(db[k], id);
     if (!has('units', 'aff')) { db.units.push(unit('aff', '事務組', 'gen')); db.users.push(user('u27', 'aff', '事務組窗口', 1, { window: true }), user('u28', 'aff', '事務組組長', 2, { manager: true })); }
+    /* 高教深耕子計畫主持人：教務長、國際長由使用者指定，其餘三位與子計畫名稱待提供，先用示範人員 */
+    if ((!only || only.includes('fhesp')) && !has('units', 'intl')) db.units.push(unit('intl', '國際處', 'pres'));
+    if (!only || only.includes('fhesp')) for (const u of [user('u29', 'intl', '國際處承辦', 1, { window: true }), user('u30', 'intl', '國際長', 3, { manager: true }), user('u31', '', '子計畫三主持人（待指定）', 3), user('u32', '', '子計畫四主持人（待指定）', 3), user('u33', '', '子計畫五主持人（待指定）', 3)]) if (!has('users', u.id)) db.users.push(u);
+    const SUB = ['子計畫一', '子計畫二', '子計畫三', '子計畫四', '子計畫五'];
     const base = f => ({ ...structuredClone(E.by(E.by(db.formTpls, 'gbase')?.fields || [], f) || {}), id: f, src: 'gbase/' + f }), R = { required: true }, W = { wide: true }, RW = { ...R, ...W };
     const T = (id, label, type = 'text', o = R) => ({ id, label, type, ...o }), one = (id, label, options, o = R) => T(id, label, 'select', { options, ...o }), H = (id, label) => T(id, label, 'heading', {}), N = (id, label, text) => T(id, label, 'note', { text, ...W });
     const is = (field, value) => ({ field, op: 'eq', value });
@@ -294,6 +298,10 @@
         H('h2', '評估項目'), T('p7', '每週授課時數', 'number'), one('p8', '符合基本授課時數二分之一及工作要求', YN), T('p9', '有下列哪些疑慮', 'checks', { options: V8, ...W, hint: '都沒有就不用勾選' }), one('p10', '是否同意繼續兼職', ['同意', '不同意'])] },
       { id: 'furg', cat: '採購', code: 'BUY-URG', name: '急用自購申請檢查表', desc: '部門經費 3 萬元以下的急用自購；超過 3 萬元請用簽呈', flow: 'twurg', a1: '【表單呈報】急用自購申請檢查表－{自購品項}', files: ['預算來源佐證*', '合約查詢畫面', '材料圖片'], fields: [
         T('u1', '需求單位', 'unit'), T('u2', '自購品項'), T('u3', '數量'), T('q6', '預算金額', 'number', { ...R, hint: '單位為元。2 萬元以下由總務長核決，超過 2 萬到 3 萬元由主任秘書核決', max: 30000, over: 0, limit: '必須大於 0 且不超過 3 萬元；超過 3 萬元請改用簽呈' }), T('u4', '急用需求說明', 'textarea', RW), one('u5', '無法用合約採購的原因', why, RW), T('u6', '不符需求的原因', 'text', { ...RW, showIf: is('u5', why[3]) })] },
+      /* 使用者 2027-01-01 指定：2 萬元以下、不含差旅費與國外講者鐘點費，由子計畫主持人核決。填寫項目是示範設定 */
+      { id: 'fhesp', cat: '計畫經費', code: 'HESP-EXP', name: '高教深耕業務費申請執行單', desc: '2 萬元以下的業務費，由子計畫主持人核決；不含差旅費、國外講者鐘點費', flow: 'twhesp', a1: '【表單呈報】高教深耕業務費申請執行－{業務費項目}', files: ['經費明細或報價單'], fields: [
+        one('d1', '子計畫', SUB, { ...RW, hint: '會送這個子計畫的主持人核決' }), T('d2', '計畫或預算代號'), T('d3', '業務費項目'), T('q6', '申請金額', 'number', { ...R, hint: '單位為元，上限 2 萬元', max: 20000, over: 0, limit: '必須大於 0 且不超過 2 萬元；超過 2 萬元請改用簽呈' }),
+        one('d4', '是否包含差旅費或國外講者鐘點費', ['不包含', '包含'], { ...R, deny: ['包含'], limit: '：這兩項不在授權範圍，請改用簽呈' }), T('d5', '用途說明', 'textarea', RW)] },
       { id: 'fsci', cat: '採購', code: 'BUY-SCI', name: '小額科研採購申請單', desc: '科研採購超過 15 萬元、未滿 100 萬元', flow: 'twsci', a1: '【表單呈報】小額科研採購申請單－{擬購項目}', files: ['核定清單（PDF）*', '報價單（PDF）*', '合約查詢畫面（資材類）', '材料圖片（資材類）'], fields: [
         T('u1', '需求單位', 'unit'), T('s1', '計畫主持人'), T('s2', '計畫案號'), T('s3', '擬購項目'), T('q6', '預算金額', 'number', { ...R, hint: '單價乘以數量的總價，單位為元。50 萬元以下由總務長核決，超過 50 萬元由校長核決', max: 999999, over: 150000, limit: '必須超過 15 萬元、未滿 100 萬元' }), T('s4', '自購需求說明', 'textarea', { ...RW, hint: '說明無法以請購辦理的原因' }),
         one('s5', '是否屬於資材類', YN), one('u5', '無法用合約採購的原因', why, { ...RW, showIf: is('s5', '是') }), T('u6', '不符需求的原因', 'text', { ...RW, showIf: { ...is('s5', '是'), and: is('u5', why[3]) } }),
@@ -345,6 +353,7 @@
       { id: 'twgap', name: '總務處審核後呈校長核決流程', slots: [S5, S15, S11], flow: st([un('c4', '總務處審核', 'aff'), sec(4)]) },
       { id: 'twgad', name: '總務長核決流程', slots: [S5, S11], flow: st([un('c4', '總務處核決', 'aff')]) },
       { id: 'twurg', name: '急用自購流程', slots: [SQ, S5, S15, S11], flow: st([un('c4', '總務處審核', 'buy'), sec(3, { when: big('20000') })]) },
+      { id: 'twhesp', name: '高教深耕子計畫主持人核決流程', slots: [slot('xd1', '子計畫', 'select', { options: SUB }), S5, S15, S11], flow: st([sec(2, { name: '秘書室審核' }), { id: 'c8', name: '子計畫主持人核決', type: 'person', from: 'field', field: 'xd1', hosts: { [SUB[0]]: 'unit:acad', [SUB[1]]: 'unit:intl', [SUB[2]]: 'user:u31', [SUB[3]]: 'user:u32', [SUB[4]]: 'user:u33' }, ...ret }]) },
       { id: 'twsci', name: '小額科研採購流程', slots: [SQ, S5, S15, S11], flow: st([un('c4', '總務處審核', 'buy'), sec(4, { when: big('500000') })]) },
       { id: 'twneed', name: '依金額呈主任秘書或校長流程', slots: [SQ, S5, S15, S11], flow: st([sec(3, { rules: [{ ...big('500000'), level: 4 }] })]) },
       { id: 'twsole', name: '主管審核後呈校長核決流程', slots: [S5, S15, S11], flow: st([sec(4)]) },
