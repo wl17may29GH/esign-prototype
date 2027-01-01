@@ -414,28 +414,39 @@
     if (!p && !manager(db, unitId)) fail(`「${u.name}」沒有主管，必須指定收件窗口`);
     audit(db, userId, 'window', { text: `${u.name}的收件窗口：${old?.name || '未指定'} 改為 ${p?.name || '未指定，由主管收件'}` }); return db;
   }
-  /* 已核准的公文可以還原到哪裡：申請人、每一個簽過的主線關卡，以及會簽 */
+  /* 可以還原到哪裡：申請人、每一個簽過或正等會簽回覆的主線關卡、會簽，以及剛退回別人的那一關（取消退回）。
+     簽核中的公文，當事人還能自行撤回的那一步不列入 */
+  const RESTORE = ['done', 'running', 'returned'], MAIN = ['review', 'window', 'handler'];
   function restorePoints(db, c) {
-    const out = new Map();
-    for (const t of c.tasks) {
-      if (t.status !== 'done' || t.redo || t.parent) continue;
-      if (['review', 'window', 'handler'].includes(t.kind)) { const k = t.stage + '|' + t.user; out.delete(k); out.set(k, { id: t.id, name: t.name, user: t.user }); }
-      else if (t.kind === 'counter' && !out.has(t.stage)) out.set(t.stage, { id: t.id, name: t.name, counter: true, ev: t.ev });
-    }
-    return [{ id: 'applicant', name: '申請人修改', user: c.by }, ...out.values()];
+    if (!RESTORE.includes(c.status)) return [];
+    const out = new Map(), put = (k, v) => { out.delete(k); out.set(k, v); };
+    c.tasks.forEach((t, i) => {
+      if (t.parent) return;
+      if (t.status === 'returned' && t.undid && !c.tasks.slice(i + 1).some(x => !x.parent && ['done', 'returned', 'waiting'].includes(x.status))) return put('back', { id: t.id, name: t.name, user: t.user, unback: true });
+      if (!['done', 'waiting'].includes(t.status) || t.redo) return;
+      if (MAIN.includes(t.kind)) put(t.stage + '|' + t.user, { id: t.id, name: t.name, user: t.user });
+      else if (t.kind === 'counter' && t.status === 'done' && !out.has(t.stage)) out.set(t.stage, { id: t.id, name: t.name, counter: true, ev: t.ev });
+    });
+    const l = [...(c.status === 'returned' ? [] : [{ id: 'applicant', name: '申請人修改', user: c.by }]), ...out.values()];
+    if (c.undo && canPull(c, c.undo.user)) { const i = c.undo.was ? l.findLastIndex(p => p.user === c.undo.user && p.id !== 'applicant') : l.findIndex(p => p.id === 'applicant'); if (i >= 0) l.splice(i, 1); }
+    return l;
   }
-  /* 還原：特殊狀況時，系統維護單位把已核准的公文退到前面任一關重新簽核。原本的簽核紀錄都保留，原因記在後台 */
+  /* 還原：特殊狀況時，系統維護單位把已核准，或已被下一位開啟而無法自行撤回的公文，退到前面任一關重新處理。原本的簽核紀錄都保留，原因記在後台 */
   function restore(db0, caseId, userId, point, reason) {
     const db = structuredClone(db0), c = by(db.cases, caseId); mustRole(db, userId, 'sys');
-    if (c?.status !== 'done') fail('只有已核准的公文可以還原'); const why = String(reason || '').trim(); if (!why) fail('請填寫還原原因');
-    const p = restorePoints(db, c).find(x => x.id === point) || fail('請選擇要還原到哪一關'), old = by(c.tasks, p.id), def = defOf(db, c), at = db.now || Date.now(), from = old ? c.tasks.indexOf(old) : 0;
-    const told = [...new Set([c.by, ...c.tasks.filter(t => ['done', 'returned'].includes(t.status)).flatMap(t => [t.user, t.proxy]), ...(c.viewers || [])])].filter(Boolean), approvedAt = c.log.findLast(l => l.type === 'done')?.at;
-    log(db, c, { type: 'restore', user: userId, target: p.name, ...(p.counter ? { cut: p.ev } : { to: p.user }), ...(old ? {} : { applicant: true }) });
-    audit(db, userId, 'restore', { case: c.id, no: c.no, form: c.form, approvedAt, text: `已核准的公文還原到「${p.name}」${p.user ? `（${by(db.users, p.user)?.name}）` : ''}`, reason: why });
+    if (!RESTORE.includes(c?.status)) fail('只有已核准或簽核中的公文可以還原'); const why = String(reason || '').trim(); if (!why) fail('請填寫還原原因');
+    const p = restorePoints(db, c).find(x => x.id === point) || fail('請選擇要還原到哪一關'), old = by(c.tasks, p.id), def = defOf(db, c), at = db.now || Date.now(), from = old ? c.tasks.indexOf(old) : 0, late = c.status === 'done', word = late ? '已核准' : '簽核中';
+    const open = c.tasks.filter(t => t.status === 'open'), held = [...new Set(open.flatMap(t => [t.user, t.ent, t.proxy]))].filter(Boolean);
+    const told = [...new Set([c.by, ...c.tasks.filter(t => ['done', 'returned'].includes(t.status)).flatMap(t => [t.user, t.proxy]), ...held, ...(c.viewers || [])])].filter(Boolean), approvedAt = late ? c.log.findLast(l => l.type === 'done')?.at : undefined;
+    audit(db, userId, 'restore', { case: c.id, no: c.no, form: c.form, ...(late ? { approvedAt } : {}), text: `${word}的公文還原到「${p.name}」${p.user ? `（${by(db.users, p.user)?.name}）` : ''}${p.unback ? '，取消退回' : ''}${late ? '' : `。還原前在：${open.map(t => `${t.name}（${by(db.users, t.user)?.name}）`).join('、')}`}`, reason: why });
+    c.viewers = [...new Set([...(c.viewers || []), ...held])]; cancelOpen(c);
+    /* 取消退回：退回時標成要重簽的關卡恢復為已簽 */
+    if (p.unback) { c.tasks.forEach((t, i) => { if (i < from && old.undid.includes(t.id)) delete t.redo; }); c.sent = structuredClone(old.sentWas || {}); const b = c.log.findLast(l => l.type === 'back' && !l.ev && !l.void && l.user === (old.proxy || old.user)) || c.log.findLast(l => l.type === 'back' && !l.ev && !l.void); if (b) b.void = true; }
+    log(db, c, { type: 'restore', user: userId, target: p.name, late, ...(p.counter ? { cut: p.ev } : { to: p.user }), ...(old ? {} : { applicant: true }) });
     c.status = 'running'; c.queue = []; c.run++; delete c.pulled; delete c.undo; c.tasks.forEach((t, i) => { if (i >= from) t.redo = true; });
     if (!old) { c.status = 'returned'; c.sent = {}; addTask(db, c, null, 'revise', by(db.users, c.by)); }
     else { const i = def.flow.findIndex(s => s.id === old.stage); if (p.counter) enter(db, c, i); else { c.i = i; addTask(db, c, def.flow[i], old.kind, by(db.users, old.user), { unit: old.unit, ret: true }); } }
-    told.forEach(u => db.notes.push({ user: u, case: c.id, at, text: '已核准的公文由系統維護單位還原，重新簽核' }));
+    told.forEach(u => db.notes.push({ user: u, case: c.id, at, text: `${word}的公文由系統維護單位還原，重新簽核` }));
     return { db, id: c.id };
   }
   /* 收回修改：剛處理完的人，在下一位開啟之前可以收回自己的決定。保留處理前的內容，收回時還原；紀錄不刪除，只標示已收回 */
@@ -558,6 +569,7 @@
       if (a.to && a.to !== 'applicant' && !old) fail('退回對象無效');
       log(db, c, { type: 'back', to: old ? old.user : c.by, ...entry });
       cancelOpen(c); task.status = 'returned'; task.doneAt = at; c.queue = []; c.run++;
+      const hit = (t, i) => !old || i >= c.tasks.indexOf(old); task.undid = c.tasks.filter((t, i) => t !== task && !t.redo && hit(t, i)).map(t => t.id); task.sentWas = structuredClone(c.sent || {});
       delete c.pulled; c.tasks.forEach((t, i) => { if (!old || i >= c.tasks.indexOf(old)) t.redo = true; });
       if (old) { c.i = def.flow.findIndex(s => s.id === old.stage); addTask(db, c, def.flow[c.i], old.kind, by(db.users, old.user), { unit: old.unit, ret: true }); }
       else { c.status = 'returned'; c.sent = {}; addTask(db, c, null, 'revise', by(db.users, c.by)); }

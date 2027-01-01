@@ -50,7 +50,7 @@
       /* path、size、sha256 由打包的一方補上；拿不到檔案內容時維持空值 */
       attachments: E().filesOf(db, c).map(x => ({ name: x.name, doc: x.doc || '', unit: unit(x.unit), by: who(x.by)?.name || '', at: iso(x.at), round: Math.max(1, at.filter(t => t <= x.at).length), path: null, size: null, sha256: null })),
       changes: c.log.filter(l => l.changes?.length && !l.void).map(l => ({ at: iso(l.at), by: who(l.user)?.name || '', step: l.type === 'resubmit' ? '退回後重新送出' : l.name || '', fields: [...l.changes] })),
-      opinions: c.log.filter(l => l.user && !l.void && ['approve', 'back', 'resubmit', 'restore'].includes(l.type)).map(l => ({ at: iso(l.at), by: who(l.user)?.name || '', unit: unit(l.unit || who(l.user)?.unit), step: l.name || '', result: { approve: l.ev ? '回覆' : '同意', back: '退回', resubmit: '重新送出', restore: '核准後還原' }[l.type], text: l.type === 'restore' ? `還原到「${l.target}」` : l.text || '' }))
+      opinions: c.log.filter(l => l.user && !l.void && ['approve', 'back', 'resubmit', 'restore'].includes(l.type)).map(l => ({ at: iso(l.at), by: who(l.user)?.name || '', unit: unit(l.unit || who(l.user)?.unit), step: l.name || '', result: { approve: l.ev ? '回覆' : '同意', back: '退回', resubmit: '重新送出', restore: '系統還原' }[l.type], text: l.type === 'restore' ? `還原到「${l.target}」` : l.text || '' }))
     };
   }
 
