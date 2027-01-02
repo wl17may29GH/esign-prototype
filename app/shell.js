@@ -3,10 +3,13 @@
 /* 登入與首次簽署：還沒完成時只顯示這兩頁，不顯示選單和公文。正式版改由校內單一登入，這裡不收密碼 */
 const gate = () => !ui.on ? 'login' : E.consentOf(db, ui.me, Consent.current.ver) ? '' : 'consent';
 
-/* 標誌：淺色與深色各一張，由樣式依目前背景顯示其中一張；選單太窄，只顯示上半部，省略英文全名 */
-const BRAND = '<div class="brand"><span class="logo" role="img" aria-label="CGU AGE">' +
-  ['light', 'dark'].map(k => `<img class="on-${k}" src="img/cgu-age-logo-${k}.svg" alt="" width="963" height="293" decoding="sync">`).join('') +
-  '</span><span class="bn"><small>長庚大學電子簽核系統</small><i class="tag">測試版</i></span></div>';
+/* 標誌只放系統名稱，不含校名（學校另有官方標誌）。淺色與深色各一張，由樣式依目前背景顯示其中一張。
+   登入與同意書頁用完整橫幅；選單太窄，改用 AGE 標誌加文字，避免橫幅裡的英文太小 */
+const logo = (f, w, h, label) => `<span class="logo" role="img" aria-label="${label}">` +
+  ['light', 'dark'].map(k => `<img class="on-${k}" src="img/${f}-${k}.svg" alt="" width="${w}" height="${h}" decoding="sync">`).join('') + '</span>';
+const TEST = '<i class="tag">測試版</i>';
+const BANNER = `<div class="brand">${logo('age-platform-banner', 1359, 232, 'AGE 電子簽核系統 Approval &amp; Governance Engine')}${TEST}</div>`;
+const BRAND = `<div class="brand">${logo('age-mark', 566, 232, 'AGE')}<span class="bn"><b>電子簽核系統</b> ${TEST}<small>Approval &amp; Governance Engine</small></span></div>`;
 
 const GATE = {
   login: () => {
@@ -15,7 +18,7 @@ const GATE = {
       db.users.filter(u => (unit(u.unit)?.id || '') === n.id)
     ]).filter(x => x[1].length);
     const on = ui.lu || ui.me;
-    return `<section class="gate lg">${BRAND}` +
+    return `<section class="gate lg">${BANNER}` +
       `${ui.bye ? '<p role="status"><b>已登出</b></p>' : ''}<h1>登入</h1><label for="lu">示範帳號</label>` +
       `<select id="lu">` +
       `${g.map(([n, l]) => `<optgroup label="${esc(n)}">${opt(l.map(u => [u.id, u.name]), on)}</optgroup>`).join('')}</select>` +
@@ -24,7 +27,7 @@ const GATE = {
   },
   consent: () => {
     const u = me(), old = E.consentOf(db, ui.me);
-    return `<section class="gate">${BRAND}` +
+    return `<section class="gate">${BANNER}` +
       `<p>` +
       `${esc(u.name)}，${old ? '同意書已改版，請重新閱讀並簽署。' : '第一次使用前，請先閱讀並簽署同意書。每個帳號只需簽一次。'}` +
       `</p><h1>${esc(Consent.current.title)}</h1><p class="mute">請在下方視窗內上下捲動，閱讀全文。</p>` +
@@ -113,7 +116,7 @@ function render() {
     (err ? `<div class="err" role="alert"><ul>${err.split('；').map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '') +
     (E.hasRole(db, ui.me, 'form') ? numWarn() : '') +
     V[p]() +
-    `<footer><p><b>CGU Approval &amp; Governance Engine</b><br>Electronic Document &amp; Form Approval System</p>` +
+    `<footer><p><b>電子簽核系統 AGE，Approval &amp; Governance Engine</b><br>Electronic Document &amp; Form Approval System</p>` +
       `<p>這是測試版原型，不是校方正式系統。單位、人員與公文內容都是示範，資料只存在這個瀏覽器，請勿輸入真實公文或個資。${
         ui.ask === 'reset'
           ? `會清除所有修改。${btn('reset', '確定還原', {}, 'link red')}${btn('noask', '取消', {}, 'link')}`

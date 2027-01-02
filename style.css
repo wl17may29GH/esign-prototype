@@ -105,7 +105,7 @@ table.stack td input:not([type=checkbox]){min-width:5rem}
 /* 存檔或升級失敗的提醒 */
 #warn:empty{display:none}#warn{grid-column:1/-1;position:sticky;top:0;z-index:15;display:flex;flex-wrap:wrap;gap:0.5rem 1rem;align-items:center;padding:0.625rem 1rem;background:light-dark(#fde9e7,#43201d);border-bottom:2px solid var(--red)}#warn p{margin:0;flex:1 1 18rem;max-width:none}body:has(#warn:not(:empty)){grid-template-rows:auto 1fr}@media print{#warn{display:none!important}}
 /* 同意書全文在視窗內捲動，簽署區不必捲動整頁就看得到 */
-.gate .brand{margin-bottom:1.25rem}.cstx{height:clamp(13rem,calc(100vh - 32rem),36rem);overflow-y:auto;border:1px solid var(--field);border-radius:0.75rem;padding:1rem 1.25rem;scrollbar-gutter:stable}:root[data-gate=consent] main{padding-top:1.5rem;padding-bottom:1.5rem}
+.gate .brand{margin-bottom:1.25rem}.cstx{height:clamp(13rem,calc(100vh - 32.5rem),36rem);overflow-y:auto;border:1px solid var(--field);border-radius:0.75rem;padding:1rem 1.25rem;scrollbar-gutter:stable}:root[data-gate=consent] main{padding-top:1.5rem;padding-bottom:1.5rem}
 /* 個人設定 */
 .self{max-width:44rem}.self h3{margin:1.25rem 0 0.375rem}.self .l{font-weight:700;margin:0.875rem 0 5px}.self .fs,.self .thm{margin:0;padding:0;max-width:26rem}.self .fs button,.self .thm button{min-height:2.75rem}.self textarea{margin-top:0.5rem;min-height:9rem}.self .row{margin-top:0.75rem}.self .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.875rem;margin-top:0.75rem}.self .box label.mute:not(.checks label){font-weight:400}.self #deperr{margin:0.5rem 0 0}.self #deperr:empty{display:none}
 .deps{list-style:none;margin:0;padding:0}.deps li{display:flex;gap:0.75rem;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:0.5rem 0}.deps small{display:block}
@@ -115,10 +115,9 @@ table.stack td input:not([type=checkbox]){min-width:5rem}
 .agb{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.agb small{flex:1 0 100%;order:1}.agb .l{margin:0}
 /* 來文的操作區較高，不固定在畫面底部，避免蓋住來文內容 */
 .act.still{position:static}
-/* 標誌：跟著目前的背景顏色換圖；選單內裁掉底部的英文全名，避免字太小看不清楚 */
+/* 標誌：跟著目前的背景顏色換圖 */
 .brand .logo,.brand .logo img{display:block;width:100%;height:auto}.brand .logo .on-dark,:root[data-theme=dark] .brand .on-light{display:none}:root[data-theme=dark] .brand .on-dark{display:block}
 @media screen and (prefers-color-scheme:dark){:root:not([data-theme]) .brand .on-light{display:none}:root:not([data-theme]) .brand .on-dark{display:block}}
-.brand .bn{display:flex;flex-wrap:wrap;align-items:center;gap:0.25rem 0.5rem;margin-top:0.5rem}.brand .tag{font-style:normal;font-weight:700;white-space:nowrap}
-#side .brand .logo{max-width:13rem}#side .brand .logo img{aspect-ratio:963/222;object-fit:cover;object-position:top}
-.gate .brand .logo{max-width:25rem}:root[data-gate=consent] .gate .brand .logo{max-width:16rem}:root[data-gate=consent] .gate .brand .logo img{aspect-ratio:963/222;object-fit:cover;object-position:top}
-:root[data-w~=s] #side .brand{display:flex;flex-wrap:wrap;align-items:center;gap:0.375rem 1rem}:root[data-w~=s] #side .brand .logo{width:9rem}:root[data-w~=s] #side .brand .bn{display:flex;margin:0}
+.brand .tag{display:inline-block;font-style:normal;font-weight:700;font-size:0.875rem;white-space:nowrap}.brand .bn b{font-size:1.125rem;white-space:nowrap}.brand .bn small{display:block;line-height:1.4;font-size:0.75rem}
+#side .brand .logo{max-width:9rem;margin-bottom:0.5rem}.gate .brand{display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem 1rem}.gate .brand .logo{width:25rem;max-width:100%}
+:root[data-w~=s] #side .brand{display:flex;align-items:center;gap:0.75rem}:root[data-w~=s] #side .brand .logo{flex:none;width:5rem;max-width:28vw;margin:0}:root[data-w~=s] #side .brand .bn{display:block}
