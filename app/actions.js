@@ -80,7 +80,7 @@ function setPick(d, fn) {
     b._ = 1;
     touched(b, d.f);
   } else if (d.t === 'exto') {
-    exDo(X.hand(db, ui.me, ui.rx, d.v), `已交給${uname(d.v)}`);
+    exDo(X.hand(db, ui.me, ui.rx, d.v, ui.act.exd), `已交給${uname(d.v)}`);
   } else if (d.t) {
     const x = fn([].concat(ui.act[d.t] || []));
     ui.act[d.t] = d.one ? x[0] || '' : x;
@@ -244,7 +244,8 @@ const A = {
   submit: () => {
     const f = by(db.forms, ui.apply), def = E.published(f), d = prep(def, ui.fill[f.id] ||= {});
     if (fails(def, d, 'submit', 'fill-' + f.id)) return;
-    const { _, _p, _u, _in, ...data } = d;
+    let { _, _p, _u, _in, ...data } = d;
+    if (f.id === X.FORM) data = X.signData(db, ui.me, _in, data);
     const r = E.submit(db, f.id, ui.me, { ...data, ...(_u ? { _urgent: true } : {}), _next: nextOf() });
     if (_in) r.db = X.link(r.db, ui.me, _in, r.id);
     const late = stale === f.id ? '頁面已逾期，系統自動換新後完成送出。內容沒有遺失。' : '';

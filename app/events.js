@@ -114,6 +114,10 @@ document.addEventListener('input', e => {
     t.parentNode.querySelectorAll('li').forEach(li => li.hidden = !li.textContent.toLowerCase().includes(q));
     return;
   }
+  if ('rximp' in d) {
+    if (t.files.length) { err = ''; ui.rxm = ''; importDi(t.files).catch(x => { err = x.message; }).then(render); }
+    return;
+  }
   if (t.type === 'file' && !('draft' in d) && t.files.length) {
     keep(t.files, d.k === 'act' || 'attach' in d ? 'act:' + ui.cs : d.k, d.need);
   }
@@ -514,6 +518,7 @@ ui.stage = Object.fromEntries(Object.entries(ui.stage || {}).filter(([k]) =>
 
 Files.sweep(new Set([
   ...Object.values(ui.stage),
+  ...(db.ex?.in || []).flatMap(x => Object.values(x.fids || {})),
   ...db.cases.flatMap(c => [...(c.files || []), ...(c.undo?.was?.files || [])]).map(x => x.fid).filter(Boolean)
 ])).catch(() => {});
 

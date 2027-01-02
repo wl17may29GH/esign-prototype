@@ -151,7 +151,7 @@ function block(f, data, k, shown, def, at) {
   return `<div class="f${cls}${e ? ' bad' : ''}" data-box="${f.id}"${hide}>` +
     `<${plain && !fx ? `label for="${k}-${f.id}"` : 'div class="l"'}>${esc(f.label)}` +
     `${
-      f.required || (f.type === 'file' && at === 'submit' && def && E.docsOf(def, data).length)
+      f.required || fx || (f.type === 'file' && at === 'submit' && def && E.docsOf(def, data).length)
         ? ''
         : ' <span class="o">可不填</span>'
     }` +

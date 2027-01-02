@@ -223,10 +223,11 @@ V.new = () => {
   const f = ui.apply && by(db.forms, ui.apply), def = f && !f.off && E.published(f);
   if (!def) return chooser();
   const d = prep(def, ui.fill[f.id] ||= {}), lt = def.letter;
+  if (f.id === X.FORM && !d._in) return pickIn(f);
   if (lt && ui.big) return letterPage();
   return `${btn('unfill', '選其他公文', {}, 'link')}<h1>${esc(f.name)}</h1><p class="mute">` +
     `${esc(me().name)}，${esc(unit(me().unit)?.name || '未指定單位')}。</p>` +
-    `${f.desc ? `<p>${esc(f.desc)}。</p>` : ''}${srcLine(d)}` +
+    `${f.desc ? `<p>${esc(f.desc)}。</p>` : ''}${f.id === X.FORM ? '' : srcLine(d)}` +
     `${
       lt
         ? `<div class="row" style="margin-bottom:1.125rem">${E.kindOf(def, d) ? btn('ltdemo', '載入範例') : ''}` +

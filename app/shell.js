@@ -44,7 +44,7 @@ function enter(id, stay) {
     ui.me = id;
   }
   Object.assign(ui, { prn: 0, fl: {}, act: {}, cs: null, rx: null, ro: null, apply: null, sy: 0, q: '', st: '', td: '', sel: '' });
-  for (const k of ['ck', 'ckerr', 'lu', 'bye', 'nc', 'keep', 'next', 'cst']) delete ui[k];
+  for (const k of ['ck', 'ckerr', 'lu', 'bye', 'nc', 'keep', 'next', 'cst', 'rxm']) delete ui[k];
   bad = [];
   err = '';
   undo = [];

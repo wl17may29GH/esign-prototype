@@ -32,32 +32,46 @@
   const canSee = (db, x, u) => isDoc(db, u) || x.to === u || mayHandle(db, x, u) || casesOf(db, x).some(c => E().canView(db, c, u));
 
   /* ---- 收文 ---- */
+  /* 外來公文簽辦單；由誰核決在分文時決定 */
+  const FORM = 'fin', LEVELS = ['一級主管', '主任秘書', '校長'], DAYS = 10, LEFT = 3;
+  /* 加上工作日，只排除週六、週日；正式版要再排除國定假日與補班 */
+  function addWork(db, n) { const d = new Date(clock(db)); while (n) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n--; } return E().iso(d.getTime()); }
+  const dueOf = (db, x) => x.due || addWork(db, DAYS);
+  const okDue = (db, v) => { if (!/^\d{4}-\d\d-\d\d$/.test(v) || v < E().iso(clock(db))) fail('預定完成日不能早於今天'); return v; };
   const note = (db, x, user, text) => x.log.push({ at: clock(db), user, text });
-  const dupOf = (db, x) => (db.ex?.in || []).find(o => o !== x && o.code === x.code && o.sendNo === x.sendNo && o.st !== 'back' && (o.at < x.at || (o.at === x.at && o.id < x.id)));
+  const dupOf = (db, x) => (db.ex?.in || []).find(o => o !== x && !!x.sendNo && (o.code && x.code ? o.code === x.code : o.from === x.from) && o.sendNo === x.sendNo && o.st !== 'back' && (o.at < x.at || (o.at === x.at && o.id < x.id)));
   /* 收文前要先看過的狀況 */
   const oddOf = (db, x) => [
     dupOf(db, x) && `重複來文：和 ${dupOf(db, x).no || '另一件待分文的來文'} 的來文機關、字號相同`,
-    x.miss?.length && `附件不完整，缺少：${x.miss.join('、')}`
+    x.miss?.length && `附件不完整，缺少：${x.miss.join('、')}`,
+    x.lack?.length && `讀不到：${x.lack.join('、')}，請核對原始檔`,
+    x.secret && `密等為「${x.secret}」，不應以電子交換傳送`
   ].filter(Boolean);
-  /* 辦理狀態由所開的公文推算：撤案的不算，全部核決才算辦結 */
+  const liveOf = (db, x) => casesOf(db, x).filter(c => c.status !== 'withdrawn');
+  /* 辦理狀態由所開的公文推算：撤案的不算，全部核決才等候歸檔；核決為函復但還沒開公函的，回到承辦 */
   function stateOf(db, x) {
-    if (x.st !== 'sent') return x.st;
-    const l = casesOf(db, x).filter(c => c.status !== 'withdrawn');
-    return !l.length ? 'sent' : l.every(c => c.status === 'done') ? 'done' : 'doing';
+    if (!['sent', 'arch'].includes(x.st)) return x.st;
+    const l = liveOf(db, x);
+    if (!l.length) return 'sent'; if (l.some(c => c.status !== 'done')) return 'doing';
+    return x.st === 'arch' ? 'arch' : l.some(c => c.form === FORM && c.data.d1 === '函復') && !l.some(c => c.form === 'fletter') ? 'reply' : 'done';
   }
-  const NAMES = { new: '待分文', sent: '待承辦', doing: '辦理中', done: '已辦結', file: '已存查', back: '已退文' };
+  const NAMES = { new: '待分文', sent: '待承辦', doing: '辦理中', reply: '待函復', done: '待歸檔', arch: '已歸檔', file: '已存查', back: '已退文' };
+  /* 同一件來文只能有一張進行中或已核決的簽辦單 */
+  const canSign = (db, x, u) => mayHandle(db, x, u) && !liveOf(db, x).some(c => c.form === FORM);
   const edit = (db0, id) => { const db = structuredClone(db0); return [db, get(db, id)]; };
   const hostOf = (db, unitId) => { const l = db.users.filter(u => u.unit === unitId); return l.find(u => u.window) || l.find(u => u.manager); };
 
-  /* 收文並分文：取收文號，交給單位的收件窗口；沒有窗口時給主管。有異常時必須寫明原因 */
-  function take(db0, userId, id, { unit, note: why } = {}) {
+  /* 收文並分文：取檔號，決定由誰核決，交給單位的收件窗口；沒有窗口時給主管。有異常時必須寫明原因 */
+  function take(db0, userId, id, { unit, note: why, level, due } = {}) {
     const [db, x] = edit(db0, id); mustDoc(db, userId);
     if (x.st !== 'new') fail('這件來文已經處理過了');
     const u = by(db.units, unit) || fail('請選擇承辦單位'), h = hostOf(db, unit) || fail(`「${u.name}」沒有收件窗口或主管，請先到「收件窗口」設定`);
     if (oddOf(db, x).length && !String(why || '').trim()) fail('這件來文有異常，仍要收文時請寫明原因');
-    if (!x.no) { const y = E().iso(clock(db)).slice(0, 4) - 1911, s = (db.ex.seq ||= {}); s[y] = (s[y] || 0) + 1; x.no = `收${y}${String(s[y]).padStart(6, '0')}`; }
-    Object.assign(x, { st: 'sent', unit, to: h.id, sentAt: clock(db) });
-    note(db, x, userId, `收文並分給${u.name}（${h.name}）${why ? `：${why}` : ''}`); return db;
+    if (!LEVELS.includes(level)) fail('請選擇由誰核決');
+    /* 檔號 10 碼：年度 3、月份 3、流水號 4，沿用公文編號的取號規則 */
+    x.no ||= E().number(db, { id: 'in', numbering: '{roc}0{mm}{seq4}' });
+    Object.assign(x, { due: due ? okDue(db, due) : dueOf(db, x) }, { st: 'sent', unit, to: h.id, level, by: userId, sentAt: clock(db) });
+    note(db, x, userId, `收文並分給${u.name}（${h.name}），由${level}核決，預定 ${x.due} 完成${why ? `：${why}` : ''}`); return db;
   }
   function reject(db0, userId, id, why) {
     const [db, x] = edit(db0, id); mustDoc(db, userId);
@@ -65,10 +79,11 @@
     x.st = 'back'; note(db, x, userId, `退文：${why}`); return db;
   }
   /* 承辦：交給同單位的同事、退回改分、存查 */
-  function hand(db0, userId, id, to) {
+  function hand(db0, userId, id, to, due) {
     const [db, x] = edit(db0, id); if (!mayHandle(db, x, userId)) fail('這件來文不在你手上');
     const p = by(db.users, to) || fail('請選擇要交給誰'); if (p.unit !== x.unit || p.id === x.to) fail('只能交給同單位的其他同事');
-    x.to = to; note(db, x, userId, `交給${p.name}`); return db;
+    const was = x.due, min = addWork(db, LEFT); x.due = due ? okDue(db, due) : x.due && x.due < min ? min : x.due;
+    x.to = to; note(db, x, userId, `交給${p.name}${x.due === was ? '' : `，預定完成日改為 ${x.due}${due ? '' : `（剩不到 ${LEFT} 個工作日，自動補足）`}`}`); return db;
   }
   const idle = (db, x) => stateOf(db, x) === 'sent' || fail('已經開了公文辦理，不能再改分或存查');
   function resend(db0, userId, id, why) {
@@ -77,25 +92,72 @@
     Object.assign(x, { st: 'new', unit: '', to: '' }); note(db, x, userId, `退回改分：${why}`); return db;
   }
   function file(db0, userId, id, why) {
-    const [db, x] = edit(db0, id); if (!mayHandle(db, x, userId)) fail('這件來文不在你手上'); idle(db, x);
+    /* 承辦單位自行存查；或總收發判斷不必簽辦，分文前直接結案，不取檔號 */
+    const [db, x] = edit(db0, id); if (!(x.st === 'new' && isDoc(db, userId))) { if (!mayHandle(db, x, userId)) fail('這件來文不在你手上'); idle(db, x); }
     if (!String(why || '').trim()) fail('請寫明存查的理由');
     x.st = 'file'; note(db, x, userId, `存查：${why}`); return db;
+  }
+  function archive(db0, userId, id, unit) {
+    const [db, x] = edit(db0, id); mustDoc(db, userId); if (stateOf(db, x) !== 'done') fail('這件來文還沒辦完，或已經歸檔');
+    const u = by(db.units, unit) || fail('請選擇歸檔單位'); Object.assign(x, { st: 'arch', arch: unit }); note(db, x, userId, `歸檔：${u.name}`); return db;
+  }
+  /* 簽辦單的來文欄位一律以來文為準 */
+  function fields(db, x) {
+    const v = { level: LEVELS[0], ...x }; return Object.fromEntries(E().published(by(db.forms, FORM)).fields.filter(f => f.inn).map(f => [f.id, v[f.inn] || '']));
+  }
+  function signData(db, userId, id, data) {
+    const x = by(db.ex?.in || [], id) || fail('請從分給你的來文開始簽辦'); if (!canSign(db, x, userId)) fail('這件來文不在你手上，或已經有簽辦單');
+    return { ...data, ...fields(db, x) };
   }
   /* 送出公文後記下是為了辦理哪一件來文。來文已經不在手上時不連結，也不影響送出 */
   function link(db0, userId, id, caseId) {
     const x0 = by(db0.ex?.in || [], id); if (!x0 || !mayHandle(db0, x0, userId)) return db0;
-    const [db, x] = edit(db0, id); (x.cases ||= []).push(caseId);
+    const [db, x] = edit(db0, id), c = by(db.cases, caseId); (x.cases ||= []).push(caseId);
+    /* 簽辦單直接帶著來文附件，簽核人、列印和下載都用得到 */
+    if (c?.form === FORM) { const u = x.by || userId; c.files = [...(x.files || []).filter(n => !x.miss?.includes(n)).map(name => ({ name, doc: '來文', by: u, unit: by(db.users, u)?.unit, at: x.at, ...(x.fids?.[name] ? { fid: x.fids[name] } : {}) })), ...(c.files || [])]; }
     note(db, x, userId, `開立公文 ${by(db.cases, caseId)?.no || caseId} 辦理`); return db;
   }
-  const inbox = (db, u) => (db.ex?.in || []).filter(x => mayHandle(db, x, u) && stateOf(db, x) === 'sent').sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.at - b.at);
+  const inbox = (db, u) => (db.ex?.in || []).filter(x => mayHandle(db, x, u) && ['sent', 'reply'].includes(stateOf(db, x))).sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.at - b.at);
   const sourceOf = (db, caseId) => (db.ex?.in || []).find(x => x.cases?.includes(caseId));
   const roc = s => { const [y, m, d] = String(s).split('-').map(Number); return `${y - 1911}年${m}月${d}日`; };
-  /* 承辦開簽呈或回函時帶入的內容 */
-  function prefill(x, form) {
+  /* 承辦簽辦或回函時帶入的內容 */
+  function prefill(db, x, form) {
+    if (form === FORM) return fields(db, x);
     const ref = `依據${x.from}${roc(x.date)}${x.sendNo}函辦理。`;
-    return form === 'fletter'
-      ? { l0: x.from.startsWith('教育部') ? '教育部上行文' : '校外平行文或下行文', l3: '電子', l5: x.from, a2: `一、${ref}\n二、` }
-      : { a1: `有關${x.from}來函「${x.subject}」一案`, a2: `一、${ref}\n二、來文主旨：${x.subject}\n三、擬辦：` };
+    return { l0: x.from.startsWith('教育部') ? '教育部上行文' : '校外平行文或下行文', l3: '電子', l5: x.from, a2: `一、${ref}\n二、` };
+  }
+
+  /* ---- 匯入公文檔（DI） ---- */
+  const txt = e => (e?.textContent || '').replace(/\s+/g, ' ').trim(), half = s => s.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248));
+  const isDi = n => /\.(di|xml)$/i.test(n);
+  /* 中文字碼依檔案開頭的宣告，沒有寫就用 UTF-8 */
+  function decode(buf) {
+    const enc = new TextDecoder('latin1').decode(buf.slice(0, 200)).match(/encoding\s*=\s*["']([\w-]+)["']/i)?.[1] || 'utf-8';
+    try { return new TextDecoder(enc).decode(buf); } catch { return new TextDecoder().decode(buf); }
+  }
+  /* 只取需要的欄位。附件檔名寫在 DOCTYPE 的 ENTITY；取出後先移除 DOCTYPE 再解析，不讀外部檔案，也不展開自訂實體 */
+  function parseDi(text) {
+    const files = [...text.matchAll(/<!ENTITY\s+(\S+)\s+SYSTEM\s+["']([^"']+)["']/g)].filter(m => m[1] !== '表單' && !/\.(sw|dtd)$/i.test(m[2])).map(m => m[2].split(/[\\/]/).at(-1));
+    const doc = new DOMParser().parseFromString(text.replace(/^\uFEFF/, '').replace(/<!DOCTYPE[^\[>]*(\[[\s\S]*?\]\s*)?>/, ''), 'application/xml'), root = doc.documentElement;
+    if (doc.querySelector('parsererror') || !root.getElementsByTagName('主旨').length) fail('不是可以辨識的公文檔');
+    const one = (n, p = root) => p?.getElementsByTagName(n)[0], org = one('發文機關'), no = one('發文字號');
+    const d = half(txt(one('發文日期'))).match(/(\d+)\s*年\s*(\d+)\s*月\s*(\d+)\s*日/), word = txt(one('字', no)).replace(/字$/, ''), num = ['年度', '流水號', '支號'].map(n => txt(one(n, no))).join('');
+    const list = (p, deep = 0) => [...p.children].flatMap(e => e.tagName === '條列' ? [`${'　'.repeat(deep)}${e.getAttribute('序號') || ''}${[...e.children].filter(k => k.tagName === '文字').map(txt).join('')}`, ...list(e, deep + 1)] : e.tagName === '文字' && !deep ? [txt(e)] : []).filter(s => s.trim());
+    const x = { code: txt(one('機關代碼', org)), from: txt(one('全銜', org)), sendNo: word && num ? `${word}字第${num}號` : '', date: d ? `${Number(d[1]) + 1911}-${d[2].padStart(2, '0')}-${d[3].padStart(2, '0')}` : '', subject: txt(one('主旨')),
+      body: [...root.getElementsByTagName('段落')].map(p => list(p).join('\n')).filter(Boolean).join('\n'), speed: one('速別')?.getAttribute('代碼') || txt(one('速別')) || '普通件', files: [...new Set(files)] };
+    const s = txt(one('密等及解密條件或保密期限')) || one('密等')?.getAttribute('代碼') || txt(one('密等')); if (s && !/^(普通|無)/.test(s)) x.secret = s;
+    x.lack = [['from', '來文機關'], ['sendNo', '字號'], ['date', '日期'], ['subject', '主旨']].filter(([k]) => !x[k]).map(([, n]) => n); if (!x.lack.length) delete x.lack;
+    return x;
+  }
+  /* list：已解析的來文，fids 是各檔案存放的代號。沒有選到的附件列為不完整 */
+  function receive(db0, userId, list) {
+    const db = structuredClone(db0); mustDoc(db, userId); if (!list.length) fail('請選擇公文檔（.di 或 .xml）');
+    for (const o of list) {
+      const n = db.ex.n = (db.ex.n || 0) + 1, miss = o.files.filter(f => !o.fids?.[f]);
+      const x = { ...structuredClone(o), id: `i${n}`, due: '', ...(miss.length ? { miss } : {}), at: clock(db), st: 'new', no: '', log: [] };
+      note(db, x, userId, '匯入公文檔'); db.ex.in.push(x);
+    }
+    return db;
   }
 
   /* ---- 發文 ---- */
@@ -161,8 +223,8 @@
     let db = structuredClone(db0); if (db.ex) return db; db.ex = { in: [], out: [], seq: {}, n: 0, next: 4 };
     db.roles ||= {}; db.roles.doc ||= by(db.units, 'gdoc') ? ['gdoc'] : [];
     const t = clock(db), a = put(db, 0, { at: t - 2 * 864e5 }); put(db, 2, { at: t - 5 * 36e5 }); put(db, 1, { at: t - 3 * 36e5 }); put(db, 0, { at: t - 36e5, sendNo: a.sendNo });
-    const u = db.users.find(x => isDoc(db, x.id)); if (u && hostOf(db, 'reg')) db = take(db, u.id, a.id, { unit: 'reg' });
+    const u = db.users.find(x => isDoc(db, x.id)); if (u && hostOf(db, 'reg')) db = take(db, u.id, a.id, { unit: 'reg', level: LEVELS[0] });
     return db;
   };
-  root.Exchange = { ORGS, orgOf, isDoc, get, canSee, mayHandle, casesOf, oddOf, stateOf, NAMES, take, reject, hand, resend, file, link, inbox, sourceOf, prefill, roc, split, route, waiting, secret, recsOf, send, retry, toPaper, mailed, reply, say, finished, tips, arrive, hostOf };
+  root.Exchange = { FORM, LEVELS, addWork, dueOf, canSign, signData, archive, isDi, decode, parseDi, receive, ORGS, orgOf, isDoc, get, canSee, mayHandle, casesOf, oddOf, stateOf, NAMES, take, reject, hand, resend, file, link, inbox, sourceOf, prefill, roc, split, route, waiting, secret, recsOf, send, retry, toPaper, mailed, reply, say, finished, tips, arrive, hostOf };
 })(typeof window === 'undefined' ? globalThis : window);

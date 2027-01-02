@@ -141,6 +141,14 @@
     F('tnheadn', '一級主管核決流程（通知秘書室）', [], { ...NO, units: ['secd'] }),
     F('tnsec', '主任秘書核決流程', [sec(3)]),
     F('tndesi', '設計中心委託流程', [who('c9', '計畫主持人核決', { from: 'field', field: 'xd2', when: is('xd1', NSC) })], { slots: [S('xd1', '經費負擔', 'select', [GEN, NSC]), S('xd2', '計畫主持人', 'users')], head: { level: 2, when: is('xd1', GEN), name: '主管核決' }, units: ['dc'] })];
+  /* 外來公文（使用者 2027-01-02 指示）：簽辦外機關來文的專用表單，取代收到來文後另開簽呈或便簽。
+     inn 欄位由來文帶入並鎖定；「由誰核決」由總收發分文時決定。會簽、退回、加簽、代理、改呈都沿用現有流程 */
+  const TOP = ['一級主管', '主任秘書', '校長'], from = (id, label, type, inn, o) => T(id, label, type, { inn, ...o });
+  const INF = { id: 'fin', cat: '一般公文', code: 'INCOMING', name: '外來公文簽辦單', desc: '簽辦外機關來文，從分給你的來文開始', flow: 'tnin', a1: '【外來公文】{來文主旨}', fields: [
+    H('h1', '來文資料'), from('s1', '來文機關', 'text', 'from'), from('s2', '來文字號', 'text', 'sendNo'), from('s3', '來文日期', 'date', 'date'), from('s4', '檔號', 'text', 'no'),
+    from('s5', '來文主旨', 'text', 'subject', W), from('s6', '來文說明', 'textarea', 'body', W), from('s7', '預定完成日', 'date', 'due'), one('k20', '由誰核決', TOP, { ...R, inn: 'level' }),
+    H('h2', '擬辦'), one('d1', '辦理方式', ['存查', '函復', '轉知', '配合辦理'], RW), { ...N('n1', '函復', '核決後，這件來文會回到你的待辦，再開公函回覆。'), showIf: is('d1', '函復') }, { ...N('n2', '轉知', '請在「更多選項」的「核准後也通知」選擇對象，核決後系統會自動通知。'), showIf: is('d1', '轉知') }, A('d2', '擬辦意見')] };
+  root.demoIn = db => root.addDocs(structuredClone(db), structuredClone([INF]), [F('tnin', '外來公文流程（一級主管、主任秘書或校長核決）', [sec(3, { rules: [{ ...is('xk20', '校長'), level: 4 }], when: no('xk20', '一級主管') })], { slots: [s20(...TOP)] })]);
   root.MORE_FORMS = FORMS.map(f => f.id);
 
   root.demoMore = function (db0, only) {

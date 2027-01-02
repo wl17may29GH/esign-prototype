@@ -44,7 +44,7 @@ function paper(c) {
     `${
       c.by === ui.me
         ? `${live ? btn('urgent', c.urgent ? '取消急件' : '設為急件', {}, 'link') : ''}` +
-            `${btn('again', '複製成新公文', { id: c.id }, 'link')}` +
+            `${c.form === X.FORM ? '' : btn('again', '複製成新公文', { id: c.id }, 'link')}` +
             `${E.canWithdraw(c, ui.me) ? btn('wdask', '撤案', {}, 'link red', 'title="整案不再辦理，紀錄保留"') : ''}`
         : ''
     }` +

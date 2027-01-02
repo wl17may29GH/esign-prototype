@@ -84,10 +84,11 @@
   const SECRET = '機密', OPEN = '非機密';
   const isSecret = f => f.type === 'select' && [SECRET, OPEN].every(x => (f.options || []).includes(x));
   /* 權責單位鎖定的預設內容：照範例帶入，申請人不能修改。機密程度一律由申請人決定，不能鎖定 */
-  const fixed = (def, f, data) => { const s = sceneOf(def, data); return !!s?.lock?.includes(f.id) && !isEmpty(s.preset?.[f.id]) && !isSecret(f); };
+  /* 來文欄位（inn）：由來文帶入，填單人一律不能修改 */
+  const fixed = (def, f, data) => { if (f.inn) return true; const s = sceneOf(def, data); return !!s?.lock?.includes(f.id) && !isEmpty(s.preset?.[f.id]) && !isSecret(f); };
   function fix(db, def, data, userId) {
     const was = ctx.user; if (userId) ctx.user = userId;
-    for (const f of def.fields) if (fixed(def, f, data)) data[f.id] = sample(db, def, data, f.id);
+    for (const f of def.fields) if (!f.inn && fixed(def, f, data)) data[f.id] = sample(db, def, data, f.id);
     ctx.user = was; return data;
   }
   const secretIds = (def, data) => { const { shown } = visible(def, data); return def.fields.filter(f => isSecret(f) && shown.has(f.id) && editable(f, 'submit')).map(f => f.id); };
