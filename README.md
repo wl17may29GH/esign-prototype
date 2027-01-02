@@ -31,6 +31,7 @@ python -m http.server 8765 --bind 127.0.0.1
 | `files.js` | 附件存進瀏覽器、打包 ZIP、下載 |
 | `letter.js`、`letter.css` | 公函編輯與預覽，規則沿用 eFormalDoc |
 | `style.css` | 共用樣式 |
+| `img/` | 標誌（淺色、深色）、網站圖示與手機主畫面圖示 |
 | `samples/` | 虛構的公文檔與附件，供試用匯入功能 |
 | `tests/` | 引擎測試與畫面測試 |
 

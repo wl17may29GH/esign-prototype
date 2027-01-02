@@ -3,6 +3,11 @@
 /* 登入與首次簽署：還沒完成時只顯示這兩頁，不顯示選單和公文。正式版改由校內單一登入，這裡不收密碼 */
 const gate = () => !ui.on ? 'login' : E.consentOf(db, ui.me, Consent.current.ver) ? '' : 'consent';
 
+/* 標誌：淺色與深色各一張，由樣式依目前背景顯示其中一張；選單太窄，只顯示上半部，省略英文全名 */
+const BRAND = '<div class="brand"><span class="logo" role="img" aria-label="CGU AGE">' +
+  ['light', 'dark'].map(k => `<img class="on-${k}" src="img/cgu-age-logo-${k}.svg" alt="" width="963" height="293" decoding="sync">`).join('') +
+  '</span><span class="bn"><small>長庚大學電子簽核系統</small><i class="tag">測試版</i></span></div>';
+
 const GATE = {
   login: () => {
     const g = [...db.units, { id: '', name: '未指定單位' }].map(n => [
@@ -10,8 +15,8 @@ const GATE = {
       db.users.filter(u => (unit(u.unit)?.id || '') === n.id)
     ]).filter(x => x[1].length);
     const on = ui.lu || ui.me;
-    return `<section class="gate lg"><div class="brand"><b>CGU AGE <i class="tag">測試版</i></b><small>長庚大學電子簽核系統</small>` +
-      `</div>${ui.bye ? '<p role="status"><b>已登出</b></p>' : ''}<h1>登入</h1><label for="lu">示範帳號</label>` +
+    return `<section class="gate lg">${BRAND}` +
+      `${ui.bye ? '<p role="status"><b>已登出</b></p>' : ''}<h1>登入</h1><label for="lu">示範帳號</label>` +
       `<select id="lu">` +
       `${g.map(([n, l]) => `<optgroup label="${esc(n)}">${opt(l.map(u => [u.id, u.name]), on)}</optgroup>`).join('')}</select>` +
       `${btn('login', '登入', {}, 'go')}` +
@@ -19,8 +24,8 @@ const GATE = {
   },
   consent: () => {
     const u = me(), old = E.consentOf(db, ui.me);
-    return `<section class="gate"><div class="brand"><b>CGU AGE <i class="tag">測試版</i></b><small>長庚大學電子簽核系統</small>` +
-      `</div><p>` +
+    return `<section class="gate">${BRAND}` +
+      `<p>` +
       `${esc(u.name)}，${old ? '同意書已改版，請重新閱讀並簽署。' : '第一次使用前，請先閱讀並簽署同意書。每個帳號只需簽一次。'}` +
       `</p><h1>${esc(Consent.current.title)}</h1><p class="mute">請在下方視窗內上下捲動，閱讀全文。</p>` +
       `<div class="cstx" id="cstx" tabindex="0" role="region" aria-label="${esc(Consent.current.title)}全文">${Consent.html(Consent.current)}</div>\n` +
@@ -84,7 +89,7 @@ function render() {
       ? `<span class="n">${un}</span>`
       : '';
   const a = (k, c = '') => `<a href="#${k}" class="${c}"${k === p ? ' aria-current="page"' : ''}>${NAV[k]}${badge(k)}</a>`;
-  $('side').innerHTML = `<div class="brand"><b>CGU AGE <i class="tag">測試版</i></b><small>長庚大學電子簽核系統</small></div>` +
+  $('side').innerHTML = `${BRAND}` +
     `${btn('nav', '‹ 收起選單', { v: 1 }, 'link navx', 'id="navoff"')}${a('new', p === 'new' ? '' : 'new')}${a('todo')}` +
     `${a('track')}${a('self')}${adm().length ? `<p>管理</p>${adm().map(k => a(k)).join('')}` : ''}<div class="who">` +
     `<div class="acc"><div><b>${esc(me().name)}</b><small>${esc(unit(me().unit)?.name || '未指定單位')}</small></div>` +

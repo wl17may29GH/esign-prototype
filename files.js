@@ -3,8 +3,10 @@
   'use strict';
   const DB = 'esign-files' + (new URLSearchParams(location.search).has('uitest') ? '-test' : ''), STORE = 'blobs';
   let opening;
-  const open = () => opening ||= new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => { opening = null; no(r.error); }; });
-  const run = async (mode, fn) => { const d = await open(); return new Promise((ok, no) => { const t = d.transaction(STORE, mode), r = fn(t.objectStore(STORE)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
+  const open = () => opening ||= new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => { const d = r.result, off = () => { opening = null; }; d.onclose = off; d.onversionchange = () => { d.close(); off(); }; ok(d); }; r.onerror = () => { opening = null; no(r.error); }; });
+  /* 閒置太久時瀏覽器可能關閉連線，這時重新連線再做一次，不必重新整理 */
+  const run = async (mode, fn) => { try { return await once(mode, fn); } catch (e) { if (e?.name !== 'InvalidStateError') throw e; opening = null; return once(mode, fn); } };
+  const once = async (mode, fn) => { const d = await open(); return new Promise((ok, no) => { const t = d.transaction(STORE, mode), r = fn(t.objectStore(STORE)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
   const put = (id, blob) => run('readwrite', s => s.put(blob, id)), get = id => run('readonly', s => s.get(id)), clear = () => run('readwrite', s => s.clear());
   /* 清掉沒有公文或草稿在用的檔案；一天內的先保留，避免影響另一個分頁正在填的內容 */
   async function sweep(used) { const keys = await run('readonly', s => s.getAllKeys()), old = keys.filter(k => !used.has(k) && Number(String(k).split('-')[1]) < Date.now() - 864e5); if (old.length) await run('readwrite', s => { old.forEach(k => s.delete(k)); }); }

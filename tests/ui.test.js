@@ -77,6 +77,12 @@
   await test('畫面逾期：停留過久仍可送出，內容完整且只成立一件', async () => {
     await load(ready()); await go('new'); await pickForm('fsign'); await click('[data-a=stale]'); assert(main().includes('驗證碼已失效'), '沒有模擬'); const k = db().cases.length; await click('[data-a=unfill]'); await submit('fsign', '放到隔天');
     assert(db().cases.length === k + 1 && db().cases.filter(c => JSON.stringify(c.data).includes('放到隔天')).length === 1, '內容不完整'); assert($('#toast').textContent.includes('自動換新'), '沒有說明'); });
+  await test('閒置過久：三天後不重新整理，所有選單、公文與附件都能用', async () => {
+    await load(ready('u26')); const W = win(), P = W.IDBDatabase.prototype, was = P.transaction, now = W.Date.now; let d; P.transaction = function (...a) { d = this; return was.apply(this, a); };
+    await W.Files.put('idle-1', new W.Blob(['內容'])); W.Date.now = () => now() + 3 * 864e5; d.close();
+    assert(await (await W.Files.get('idle-1')).text() === '內容', '附件讀不到'); d.close(); await W.Files.put('idle-2', new W.Blob(['新'])); assert(await W.Files.get('idle-2'), '附件存不進去');
+    for (const u of ['u26', 'u1']) { await as(u); const l = [...new Set($$('#side a[href^="#"]').map(a => a.getAttribute('href')))]; assert(l.length > 2, '沒有選單'); for (const h of l) { await click(`#side a[href="${h}"]`); await wait(40); assert(W.location.hash === h && h1(), `${h} 打不開`); } }
+    await go('track'); await click('#main [data-a=open]'); assert($('#main [data-a=close]'), '公文打不開'); assert(win() === W && W.Date.now() > now() + 2 * 864e5, '重新整理過'); });
   await test('電子收文：一般人員看不到，總收發可收文分文', async () => {
     await load(ready('u1'), 'rxin'); assert(h1() !== '電子收文', '一般人員可以進入'); await as('u26'); await go('rxin'); assert(h1() === '電子收文' && main().includes('模擬'), '總收發進不去'); await click('[data-a=rxopen]'); await click('[data-a=rxtake]'); assert($('.err'), '沒選單位也能收文');
     await click('[data-a=pickv][data-v=acc]'); await click('[data-a=rxtake]'); assert($('.err').textContent.includes('由誰核決'), '沒選核決者也能收文'); await click('[data-a=rxlv][data-v=主任秘書]'); await click('[data-a=rxtake]'); assert(db().ex.in.some(x => x.unit === 'acc' && x.to === 'u8'), '沒有分文'); await as('u8'); await go('todo'); assert($('[data-a=rxopen]'), '承辦沒有收到'); });
@@ -108,6 +114,9 @@
     const root = () => doc().documentElement, px = () => parseFloat(root().style.fontSize); await load(ready(), 'self'); const d = px(); assert(!$('#side .fs') && !$('#side .thm'), '選單還有');
     await click('[data-a=theme][data-t=dark]'); await choose('#fsz', '18'); assert(root().dataset.theme === 'dark' && px() > d, '沒有套用'); await click('[data-a=logout]'); assert(!root().dataset.theme && px() === d && !$('.fs,.thm'), '登入前仍套用');
     await click('[data-a=login]'); assert(root().dataset.theme === 'dark' && px() > d, '登入後沒有恢復'); await as('u2'); await go('self'); await click('[data-a=theme][data-t=light]'); await as('u1'); assert(root().dataset.theme === 'dark', '被別的帳號改掉'); await load(state()); assert(root().dataset.theme === 'dark' && px() > d, '重新開啟沒有保留'); });
+  await test('標誌：圖檔載入成功，跟著背景顏色切換', async () => {
+    await load(ready(), 'self'); const seen = () => $$('#side .logo img').filter(i => i.getClientRects().length); await click('#thm-light'); await wait(150); assert(seen().length === 1 && seen()[0].matches('.on-light') && seen()[0].naturalWidth, '淺色標誌不對'); await click('#thm-dark'); await wait(150); assert(seen().length === 1 && seen()[0].matches('.on-dark') && seen()[0].naturalWidth, '深色標誌不對');
+    for (const l of $$('link[rel*=icon],link[rel=manifest]')) assert((await fetch(l.href)).ok, `${l.href} 找不到`); await click('#thm-auto'); });
   await test('個人設定：常用語還沒儲存時，改其他設定不會不見', async () => { await load(ready(), 'self'); await set($('#phl'), '敬請核示'); await click('[data-a=theme][data-t=dark]'); assert($('#phl').value === '敬請核示', '內容不見'); await click('[data-a=phsave]'); assert(db().phr.u1.join() === '敬請核示', '沒有儲存'); });
   await test('個人設定：指定與結束代理人', async () => {
     await load(ready('u2'), 'self'); const k = db().deps.length; await click('[data-a=mydepadd]'); assert($('#deperr').textContent && db().deps.length === k, '沒選人也能新增');

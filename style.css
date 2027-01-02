@@ -1,10 +1,10 @@
-/* --sun 是長庚大學標準橘（RGB 243,152,0）。只用在識別線（名稱、目前頁面、目前分類）和進度的目前關卡；淡橘 --sunsoft 表示和你現在有關，黑色是主要動作，紅色是退回、錯誤、急件 */
+/* --sun 是長庚大學標準橘（RGB 243,152,0）。只用在標誌、識別線（目前頁面、目前分類）和進度的目前關卡；淡橘 --sunsoft 表示和你現在有關，黑色是主要動作，紅色是退回、錯誤、急件 */
 :root{color-scheme:light dark;--bg:light-dark(#fff,#181c21);--soft:light-dark(#f4f4f2,#232930);--ink:light-dark(#101418,#e4e7ea);--mute:light-dark(#5c636b,#b4bcc4);--line:light-dark(#dededa,#3b444e);--field:light-dark(#dededa,#707b87);--pri:light-dark(#101418,#c9d1d9);--onpri:light-dark(#fff,#14181c);--sun:#f39800;--sunsoft:light-dark(#fdebcf,#39301f);--sunink:light-dark(#101418,#ffd699);--sunline:light-dark(transparent,#8a6a33);--red:light-dark(#b3261e,#ffa198);--urg:light-dark(#c0271b,#b5382d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.6 Manrope,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip;display:grid;grid-template-columns:14.75rem minmax(0,1fr);min-height:100vh}
 #side{background:var(--soft);padding:1.375rem 0.875rem;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
-#side .brand{padding:0 0.625rem 0.875rem}#side .brand b{display:flex;align-items:center;gap:0.5rem;font-size:1.25rem;font-weight:800;white-space:nowrap}#side .brand i{font-style:normal;font-weight:700;font-size:0.875rem}#side .brand small{display:block}#side a{display:flex;justify-content:space-between;align-items:center;min-height:2.75rem;padding:0 0.75rem;border-radius:0.625rem;color:inherit;text-decoration:none}#side a:hover{background:var(--line)}#side a[aria-current]{background:var(--pri);color:var(--onpri);font-weight:700}
+#side .brand{padding:0 0.625rem 0.875rem}#side a{display:flex;justify-content:space-between;align-items:center;min-height:2.75rem;padding:0 0.75rem;border-radius:0.625rem;color:inherit;text-decoration:none}#side a:hover{background:var(--line)}#side a[aria-current]{background:var(--pri);color:var(--onpri);font-weight:700}
 #side a.new{background:var(--bg);border:2px solid var(--ink);font-weight:700;justify-content:center;margin-bottom:0.75rem}#side p{margin:1.125rem 0.75rem 2px;font-size:0.875rem;color:var(--mute)}#side .who{margin-top:auto;padding:1rem 4px 0;font-size:0.875rem;color:var(--mute)}
 .n{background:var(--line);color:var(--ink);font-weight:700;font-size:0.875rem;border-radius:99px;padding:0 0.5625rem;min-width:1.625rem;text-align:center}
 main{padding:2.125rem clamp(1rem,3.4vw,3.25rem) 5.625rem;max-width:110rem;width:100%}
@@ -71,7 +71,6 @@ table.stack,table.stack tbody,table.stack tr,table.stack td{display:block;width:
 @media print{:root{font-size:16px!important}.sheet{zoom:1!important}}
 input[type=range]:not([type=checkbox]):not([type=file]){padding:0;border:0;accent-color:var(--ink)}
 table.stack td input:not([type=checkbox]){min-width:5rem}
-#side .brand{min-width:max-content}
 .tip{color:var(--red);font-size:.875rem;font-weight:500}.tip:empty{display:none}.phr{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.phr button{min-height:2.25rem;padding:2px .75rem;font-size:.875rem;background:var(--soft);border-color:transparent}.phr button:hover{border-color:var(--ink)}
 .doc.lt{grid-template-columns:minmax(0,1fr) minmax(0,27rem)}.a4fit.cap{max-height:min(80vh,44rem);overflow-y:auto;border-radius:.5rem;margin-bottom:1rem}.drop.fl{padding:.5rem 1.125rem;border-width:1px;border-radius:.625rem;min-height:2.75rem}
 :root[data-w~=m] .doc.lt{grid-template-columns:minmax(0,1fr)}
@@ -89,17 +88,15 @@ table.stack td input:not([type=checkbox]){min-width:5rem}
 ::placeholder{color:var(--mute);opacity:1}
 :root[data-w~=s]{#side{flex-wrap:wrap;gap:6px}#side .brand{flex:1 0 100%}#side .who{flex:1 1 7.5rem;min-width:0}}
 #tabs .n{margin-left:4px}
-/* 標準橘識別線：名稱旁、目前頁面、收起後的選單按鈕 */
-#side .brand,#side a[aria-current],#navon{position:relative}#side a[aria-current],#navon{overflow:hidden}
-#side .brand::before,#side a[aria-current]::before,#navon::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--sun)}
-#side .brand::before{top:0.125rem;bottom:1rem;width:4px}:root[data-w~=s]{#side .brand{padding-left:0.75rem}#side .brand::before{bottom:0.125rem}}
+/* 標準橘識別線：目前頁面、收起後的選單按鈕 */
+#side a[aria-current],#navon{position:relative}#side a[aria-current],#navon{overflow:hidden}
+#side a[aria-current]::before,#navon::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--sun)}
 /* 開新公文：左側分類、右側單行清單 */
 .nf-q{max-width:32.5rem;margin:0.5rem 0 1.375rem}.nf{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:2rem;align-items:start;max-width:62rem}.nf>div:last-child{position:sticky;top:1rem}.nf nav{display:grid;gap:0;position:sticky;top:1rem}.nf nav button{display:flex;justify-content:space-between;align-items:center;gap:0.5rem;text-align:left;border:0;border-left:4px solid transparent;border-radius:0 0.625rem 0.625rem 0;padding:0.125rem 0.75rem;min-height:2.25rem;font-weight:400}.nf nav button:hover{background:var(--soft)}.nf nav button[aria-pressed=true]{background:var(--soft);border-left-color:var(--sun);font-weight:700}.nf-s{display:none}
 .nf-l{list-style:none;margin:0 0 1.75rem;padding:0}.nf-l li{border-bottom:1px solid var(--line)}.nf-l button{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 1.25rem;text-align:left;border:0;border-radius:0.5rem;padding:0.75rem;font-weight:400}.nf-l button:hover{background:var(--soft)}.nf-l b{font-weight:600}
 :root[data-w~=s]{.nf{grid-template-columns:minmax(0,1fr);gap:1.25rem}.nf nav{display:none}.nf-s{display:block}.nf-s label{display:block;font-weight:700;margin-bottom:5px}.nf-q{margin-bottom:1rem}}
 /* 登入與首次簽署同意書 */
 :root[data-gate]{#side,#tabs{display:none!important}body{display:block}main{margin:auto;max-width:54rem;padding-top:clamp(1.5rem,6vh,4rem)}}
-.gate .brand{position:relative;padding-left:0.875rem;margin-bottom:1.75rem}.gate .brand::before{content:"";position:absolute;left:0;top:0.125rem;bottom:0.125rem;width:4px;background:var(--sun)}.gate .brand b{display:flex;align-items:center;gap:0.5rem;font-size:1.25rem;font-weight:800}.gate .brand i{font-style:normal;font-weight:700}.gate .brand small{display:block}
 .gate.lg{max-width:25rem;margin:auto}.gate.lg label{display:block;font-weight:700;margin-bottom:5px}.gate.lg .go{width:100%;margin:1rem 0}
 .cst p{max-width:none;margin:0 0 0.5rem;display:flex;gap:0.5rem}.cst p>span:not(:last-child){flex:none}.cst .lv1{padding-left:1rem;margin-top:0.75rem}.cst .lv2{padding-left:2rem}.cst .lv3{padding-left:3.25rem}.cst .hb{font-weight:700}.sg{margin-top:1.25rem}.sg .ck{font-weight:700}.sg p{margin:0.25rem 0 0.875rem}
 #side .acc{display:flex;gap:0.5rem;align-items:center;justify-content:space-between;color:var(--ink)}#side .acc b,#side .acc small{display:block;line-height:1.4}#side .acc button{flex:none;min-height:2.5rem;padding:0.25rem 0.75rem}
@@ -118,3 +115,10 @@ table.stack td input:not([type=checkbox]){min-width:5rem}
 .agb{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.agb small{flex:1 0 100%;order:1}.agb .l{margin:0}
 /* 來文的操作區較高，不固定在畫面底部，避免蓋住來文內容 */
 .act.still{position:static}
+/* 標誌：跟著目前的背景顏色換圖；選單內裁掉底部的英文全名，避免字太小看不清楚 */
+.brand .logo,.brand .logo img{display:block;width:100%;height:auto}.brand .logo .on-dark,:root[data-theme=dark] .brand .on-light{display:none}:root[data-theme=dark] .brand .on-dark{display:block}
+@media screen and (prefers-color-scheme:dark){:root:not([data-theme]) .brand .on-light{display:none}:root:not([data-theme]) .brand .on-dark{display:block}}
+.brand .bn{display:flex;flex-wrap:wrap;align-items:center;gap:0.25rem 0.5rem;margin-top:0.5rem}.brand .tag{font-style:normal;font-weight:700;white-space:nowrap}
+#side .brand .logo{max-width:13rem}#side .brand .logo img{aspect-ratio:963/222;object-fit:cover;object-position:top}
+.gate .brand .logo{max-width:25rem}:root[data-gate=consent] .gate .brand .logo{max-width:16rem}:root[data-gate=consent] .gate .brand .logo img{aspect-ratio:963/222;object-fit:cover;object-position:top}
+:root[data-w~=s] #side .brand{display:flex;flex-wrap:wrap;align-items:center;gap:0.375rem 1rem}:root[data-w~=s] #side .brand .logo{width:9rem}:root[data-w~=s] #side .brand .bn{display:flex;margin:0}
