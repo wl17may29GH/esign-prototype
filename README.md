@@ -1,4 +1,6 @@
-# 電子簽核系統 AGE（測試版原型）
+# node 電子核簽平台（測試版原型）
+
+Electronic Approval Platform｜Review, Routing & Management
 
 重構線上核簽系統的前端原型。**不是校方正式系統**：單位、人員與公文都是示範，資料只存在瀏覽器的 `localStorage`，請勿輸入真實公文或個資。
 
@@ -39,7 +41,7 @@ python -m http.server 8765 --bind 127.0.0.1
 
 | 檔案 | 用途 |
 | :--- | :--- |
-| `labels.js` | 固定的名稱、選單與畫面狀態的初始值 |
+| `labels.js` | 平台版本號、固定的名稱、選單與畫面狀態的初始值 |
 | `upgrade.js` | 舊資料升級，開啟時執行一次 |
 | `state.js` | 目前的資料與畫面狀態，讀取與存檔 |
 | `prefs.js` | 字體大小、選單收合、背景顏色；字體和背景跟著帳號，登入後才套用 |
@@ -61,4 +63,4 @@ python -m http.server 8765 --bind 127.0.0.1
 
 整體架構與正式系統規劃見 [系統架構設計規劃書](docs/architecture/系統架構設計規劃書.md)（[PDF](docs/architecture/系統架構設計規劃書.pdf)）。
 
-進度與待決事項見 [PROGRESS.md](PROGRESS.md)。
+進度與待決事項見 [PROGRESS.md](PROGRESS.md)，版本號規則與各版內容見 [CHANGELOG.md](CHANGELOG.md)。

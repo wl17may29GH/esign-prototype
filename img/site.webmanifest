@@ -1,6 +1,6 @@
 {
-  "name": "電子簽核系統 AGE",
-  "short_name": "AGE",
+  "name": "node 電子核簽平台",
+  "short_name": "node",
   "start_url": "../",
   "icons": [
     {

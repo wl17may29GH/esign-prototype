@@ -18,8 +18,8 @@
 
 | 欄位 | 說明 |
 | --- | --- |
-| `format`、`version` | 固定為 `cgu-age-case` 與格式版本（目前 1） |
-| `source` | 來源系統，目前是 `AGE` |
+| `format`、`version` | 固定為 `cgu-age-case`（沿用舊平台名稱，避免影響已寫好的自動化作業）與格式版本（目前 1） |
+| `source` | 來源系統，目前是 `node` |
 | `caseKey` | 案件識別碼，退回重送後不變 |
 | `round` | 第幾次送件 |
 | `contentId` | 申請內容的識別碼。兩次下載不同，代表申請內容或附件改過。秘書室自己填的欄位和附件不計入。只供比對，不是防竄改的雜湊 |
@@ -31,7 +31,7 @@
 
 ## 與現有 FLOW 下載作業的對應
 
-| FLOW（PAD） | AGE |
+| FLOW（PAD） | node |
 | --- | --- |
 | `CaseKey` | `caseKey`（內容格式不同） |
 | `Round` | `round` |

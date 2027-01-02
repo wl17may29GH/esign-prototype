@@ -42,7 +42,7 @@
     const def = E().defOf(db, c), form = E().by(db.forms, c.form), { shown } = E().visible(def, c.data), who = id => E().by(db.users, id), unit = id => E().by(db.units, id)?.name || '';
     const at = sends(c).map(l => l.at), secret = def.fields.find(E().isSecret), task = E().taskOf(db, c, userId);
     return {
-      format: CASE, version: VERSION, source: 'AGE', exportedAt: iso(db.now || Date.now()),
+      format: CASE, version: VERSION, source: 'node', exportedAt: iso(db.now || Date.now()),
       caseKey: c.id, contentId: contentId(db, c), round: round(c),
       case: { no: c.no || '', formCode: form.code, formName: form.name, formVersion: c.v, secrecy: secret ? c.data[secret.id] || '' : '', urgent: !!c.urgent, applicant: { name: who(c.by)?.name || '', unit: unit(who(c.by)?.unit) }, submittedAt: iso(c.at), stage: task.name },
       fields: def.fields.filter(f => E().isInput(f) && f.type !== 'file' && shown.has(f.id) && !E().isEmpty(c.data[f.id])).map(f => ({ id: f.id, label: f.label, type: f.type, value: structuredClone(c.data[f.id]), text: text(db, f, c.data[f.id]), ...(f.columns ? { columns: [...f.columns] } : {}), filledAt: E().place(f) === 'submit' ? '申請' : E().by(def.flow, E().place(f))?.name || '' })),

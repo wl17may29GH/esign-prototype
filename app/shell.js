@@ -4,12 +4,12 @@
 const gate = () => !ui.on ? 'login' : E.consentOf(db, ui.me, Consent.current.ver) ? '' : 'consent';
 
 /* 標誌只放系統名稱，不含校名（學校另有官方標誌）。淺色與深色各一張，由樣式依目前背景顯示其中一張。
-   登入與同意書頁用完整橫幅；選單太窄，改用 AGE 標誌加文字，避免橫幅裡的英文太小 */
-const logo = (f, w, h, label) => `<span class="logo" role="img" aria-label="${label}">` +
+   登入與同意書頁用完整標誌；選單太窄，改用圓形圖案加文字，避免標誌裡的英文太小 */
+const logo = (f, w, h, label) => `<span class="logo" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>` +
   ['light', 'dark'].map(k => `<img class="on-${k}" src="img/${f}-${k}.svg" alt="" width="${w}" height="${h}" decoding="sync">`).join('') + '</span>';
-const TEST = '<i class="tag">測試版</i>';
-const BANNER = `<div class="brand">${logo('age-platform-banner', 1359, 232, 'AGE 電子簽核系統 Approval &amp; Governance Engine')}${TEST}</div>`;
-const BRAND = `<div class="brand">${logo('age-mark', 566, 232, 'AGE')}<span class="bn"><b>電子簽核系統</b> ${TEST}<small>Approval &amp; Governance Engine</small></span></div>`;
+const TEST = `<i class="tag">測試版 ${APP_VER}</i>`;
+const BANNER = `<div class="brand">${logo('node-logo', 1455, 252, 'node 電子核簽平台 Electronic Approval Platform')}${TEST}</div>`;
+const BRAND = `<div class="brand">${logo('node-emblem', 400, 400, '')}<span class="bn"><b>node</b><strong>電子核簽平台</strong><small>Electronic Approval Platform</small>${TEST}</span></div>`;
 
 const GATE = {
   login: () => {
@@ -116,7 +116,7 @@ function render() {
     (err ? `<div class="err" role="alert"><ul>${err.split('；').map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '') +
     (E.hasRole(db, ui.me, 'form') ? numWarn() : '') +
     V[p]() +
-    `<footer><p><b>電子簽核系統 AGE，Approval &amp; Governance Engine</b><br>Electronic Document &amp; Form Approval System</p>` +
+    `<footer><p><b>node 電子核簽平台</b>　測試版 ${APP_VER}<br>Electronic Approval Platform｜Review, Routing &amp; Management</p>` +
       `<p>這是測試版原型，不是校方正式系統。單位、人員與公文內容都是示範，資料只存在這個瀏覽器，請勿輸入真實公文或個資。${
         ui.ask === 'reset'
           ? `會清除所有修改。${btn('reset', '確定還原', {}, 'link red')}${btn('noask', '取消', {}, 'link')}`

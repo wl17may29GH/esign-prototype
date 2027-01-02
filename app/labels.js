@@ -1,5 +1,8 @@
 /* 固定的名稱、選單與畫面狀態的初始值 */
 
+/* 平台版本：原型階段用 0.大改.小改，規則與各版內容見 CHANGELOG.md */
+const APP_VER = '0.13.0';
+
 /* 網址帶 ?uitest 時改用另一份資料，畫面測試不會動到平常使用的內容 */
 const BOX = new URLSearchParams(location.search).has('uitest') ? '-test' : '';
 
