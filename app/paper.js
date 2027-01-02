@@ -90,7 +90,7 @@ function paper(c) {
             says.map(l => `<p class="say">${esc(l.text)}<small>${esc(lname(l))}，${verb(l)}，${when(l.at)}</small></p>`).join('')
         : ''
     }` +
-    `${t ? decide(c, t, def) : ''}</div>\n<aside><h2>進度</h2>${progress(c)}<details><summary>完整紀錄</summary>` +
+    `${t ? decide(c, t, def) + savedLine() : ''}</div>\n<aside><h2>進度</h2>${progress(c)}<details><summary>完整紀錄</summary>` +
     c.log.map(l =>
       `<p class="mute" style="margin:0 0 6px">` +
         `${when(l.at)} ${esc(l.user

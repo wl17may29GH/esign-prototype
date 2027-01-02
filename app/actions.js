@@ -1,5 +1,7 @@
 /* 按鈕的動作，名稱對應畫面上的 data-a */
 
+let stale = null;
+
 /* 附件內容另外存放：選檔時先記下代號，送出後再寫進公文的附件清單 */
 const stageKey = (scope, doc, name) => [ui.me, scope, doc || '', name].join('|');
 
@@ -38,7 +40,8 @@ const viewing = () => {
 /* 套用引擎結果並提示。back 為 false 時不提供「復原」，用在另有撤回方式或不能恢復的動作 */
 const done = (r, m, back = true) => {
   linkFiles(r);
-  const old = { db: S.db, me: ui.me, cs: ui.cs, page: page() };
+  const k = actKey(), old = { db: S.db, me: ui.me, cs: ui.cs, page: page(), k, act: ui.act };
+  if (k) { delete ui.acts?.[k]; unstamp(k); }
   setDb(r.db);
   if (back) prev = old;
   ui.act = {};
@@ -226,13 +229,18 @@ const A = {
   },
   nc: d => { ui.nc = d.v; ui.q = ''; },
   unfill: () => { ui.apply = null; ui.big = 0; },
-  clear: () => { delete ui.fill[ui.apply]; bad = []; },
+  clear: () => { unstamp(draftKey()); delete ui.fill[ui.apply]; bad = []; },
+  /* 測試用：模擬填單頁停留過久，頁面驗證碼失效 */
+  stale: () => { stale = stale === ui.apply ? null : ui.apply; },
   submit: () => {
     const f = by(db.forms, ui.apply), def = E.published(f), d = prep(def, ui.fill[f.id] ||= {});
     if (fails(def, d, 'submit', 'fill-' + f.id)) return;
     const { _, _p, _u, ...data } = d;
     const r = E.submit(db, f.id, ui.me, { ...data, ...(_u ? { _urgent: true } : {}), _next: nextOf() });
-    done(r, E.canPull(by(r.db.cases, r.id), ui.me) ? '已送出。下一位開啟前，可以按「撤回修改」' : '已送出', false);
+    const late = stale === f.id ? '頁面已逾期，系統自動換新後完成送出。內容沒有遺失。' : '';
+    stale = null;
+    unstamp(draftKey());
+    done(r, late + (E.canPull(by(r.db.cases, r.id), ui.me) ? '已送出。下一位開啟前，可以按「撤回修改」' : '已送出'), false);
     delete ui.fill[f.id];
     ui.apply = null;
     ui.next = r.id;
@@ -243,6 +251,7 @@ const A = {
   again: d => {
     const c = by(db.cases, d.id), f = by(db.forms, c.form);
     if (!f || f.off || !E.published(f)) throw Error((f?.off && f.offNote) || '這種公文目前沒有開放申請');
+    unstamp([ui.me, 'fill', f.id].join('|'));
     ui.fill[f.id] = { ...E.copy(db, c.id, ui.me), _: 1 };
     ui.apply = f.id;
     location.hash = 'new';
@@ -346,6 +355,7 @@ const A = {
     db = S.db;
     ui.me = prev.me;
     ui.cs = prev.cs;
+    if (prev.k) (ui.acts ||= {})[prev.k] = prev.act;
     const p = prev.page;
     prev = null;
     toast('已復原');
@@ -469,8 +479,9 @@ const A = {
     top0();
   },
   urgent: () => {
-    const on = !by(db.cases, ui.cs).urgent;
+    const on = !by(db.cases, ui.cs).urgent, a = ui.act;
     done(E.urgent(db, ui.cs, ui.me, on), on ? '已設為急件' : '已取消急件');
+    ui.act = a;
   },
   urg: d => {
     const b = ui.fill[ui.apply] ||= {};

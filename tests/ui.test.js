@@ -31,7 +31,7 @@
   }
   const pickForm = async id => { const s = `[data-a=fill][data-id=${id}]`; if (!$(s)) await click('[data-a=nc][data-v=一般公文]'); await click(s); };
   const kase = id => by(db().cases, id), open = id => kase(id).tasks.find(t => t.status === 'open');
-  const view = async id => { await go('todo'); await click(`[data-a=open][data-id="${id}"]`); };
+  const view = async id => { await go('todo'); if ($('#main [data-a=close]')) await click('#main [data-a=close]'); await click(`[data-a=open][data-id="${id}"]`); };
   const ok = id => $(`[data-a=do][data-t=${id}]`);
   async function test(name, fn) { errors = []; try { await fn(); assert(!errors.length, `頁面錯誤：${errors[0]}`); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, error: e.message }); } document.getElementById('sum').textContent = `執行中…${results.length}`; }
 
@@ -57,6 +57,26 @@
     await as('u1'); await view(id); await click('[data-a=wdask]'); assert($('#dlg').open, '沒有確認'); await click('[data-a=nodlg]'); assert(kase(id).status === 'returned' && !$('#dlg').open, '取消仍撤案');
     await click('[data-a=wdask]'); await set($('#wdr'), '不辦了'); await click('[data-a=withdraw]'); await wait(60); const c = kase(id); assert(c.status === 'withdrawn' && JSON.stringify(c.log).includes('不辦了'), '沒有撤案'); assert(!$('[data-a=takeback]') && $('#toast').textContent.includes('已撤案'), '提示不對'); assert(!$('#dlg').innerHTML, '對話框沒有清空'); });
   await test('常用語：儲存後保留', async () => { await load(ready()); const id = await submit('fsign', '測試戊'); await as('u2'); await view(id); await click('[data-a=phed]'); await set($('#phl'), '敬請核示\n\n如擬'); await click('[data-a=phsave]'); assert(db().phr.u2.join() === '敬請核示,如擬' && !$('#dlg').open, '沒有儲存'); });
+  await test('簽核意見：切到別頁、重新整理後再回來都還在', async () => {
+    await load(ready()); const id = await submit('fsign', '測試草稿'); await as('u2'); await view(id); await set($('#cm'), '寫到一半'); assert($('.sv').textContent.startsWith('已自動儲存'), '沒有顯示儲存時間');
+    await go('track'); await view(id); assert($('#cm').value === '寫到一半', '切頁後不見'); await load(state(), 'todo'); await view(id); assert($('#cm').value === '寫到一半', '重新整理後不見'); });
+  await test('簽核意見：每件公文、每個帳號分開，送出後清掉，復原後帶回', async () => {
+    await load(ready()); const a = await submit('fsign', '測試草稿甲'), b = await submit('fsign', '測試草稿乙'); await as('u2'); await view(a); await set($('#cm'), '甲的意見'); await view(b); assert(!$('#cm').value, '帶到別件公文'); await set($('#cm'), '乙的意見');
+    await as('u1'); await view(a).catch(() => {}); await as('u2'); await load(state()); await view(a); assert($('#cm').value === '甲的意見', '換人或重新整理後不見'); await click(ok('approve')); assert(kase(a).log.some(l => l.text === '甲的意見') && Object.keys(state().ui.acts).every(k => !k.includes(`|${a}|`)), '沒有清掉');
+    await click('[data-a=takeback]'); await wait(60); await view(a); assert($('#cm').value === '甲的意見', '復原後不見'); await view(b); assert($('#cm').value === '乙的意見', '另一件不見'); });
+  await test('兩個分頁：草稿不互相覆蓋，各自保留目前畫面', async () => {
+    await load(ready(), 'new'); await pickForm('fsign'); await set($('#fill-fsign-a1'), '第一頁'); const f2 = document.createElement('iframe'); document.body.append(f2);
+    try {
+      await new Promise(r => { f2.onload = r; f2.src = `../index.html?uitest&n=b${++n}#new`; }); await wait(60); const d2 = f2.contentDocument, E2 = f2.contentWindow.Event; if (!d2.querySelector('#fill-fsign-a1')) d2.querySelector('[data-a=fill][data-id=fsign]').click(); await wait(60);
+      const put = async v => { const e = d2.querySelector('#fill-fsign-a1'); e.value = v; e.dispatchEvent(new E2('input', { bubbles: true })); await wait(150); };
+      await put('第二頁改的'); assert($('#fill-fsign-a1').value === '第二頁改的' && $('.sv').textContent.includes('另一個分頁'), '沒有載入最新內容');
+      d2.querySelector('[data-a=unfill]').click(); await wait(150); assert($('#fill-fsign-a1'), '畫面被另一個分頁帶走'); await click('[data-a=urg][data-v="1"]'); await wait(150); assert(state().ui.fill.fsign.a1 === '第二頁改的' && state().ui.fill.fsign._u === '1', '內容被蓋掉');
+      const raw = localStorage.getItem(KEY); await wait(400); assert(localStorage.getItem(KEY) === raw, '兩個分頁不停互相更新');
+      d2.querySelector('[data-a=logout]').click(); await wait(150); assert(h1() === '登入', '另一頁登出後仍可使用');
+    } finally { f2.remove(); } });
+  await test('畫面逾期：停留過久仍可送出，內容完整且只成立一件', async () => {
+    await load(ready()); await go('new'); await pickForm('fsign'); await click('[data-a=stale]'); assert(main().includes('驗證碼已失效'), '沒有模擬'); const k = db().cases.length; await click('[data-a=unfill]'); await submit('fsign', '放到隔天');
+    assert(db().cases.length === k + 1 && db().cases.filter(c => JSON.stringify(c.data).includes('放到隔天')).length === 1, '內容不完整'); assert($('#toast').textContent.includes('自動換新'), '沒有說明'); });
   await test('業管單位：確認後才更換並留下紀錄', async () => { await load(ready('u21'), 'biz'); const s = $('#main select[data-bizf]'), k = (db().audit || []).length; assert(s, '沒有選單'); const v = [...s.options].map(o => o.value).find(x => x && x !== s.value); await set(s, v); assert($('#dlg').open && (db().audit || []).length === k, '沒有先確認'); await click('[data-a=bizok]'); assert(db().audit.length === k + 1 && !$('#dlg').open, '沒有更新'); });
   await test('公文還原：沒選關卡或原因不能還原', async () => { await load(ready('u21'), 'restore'); if (!$('[data-a=rsask]')) await click('[data-a=rs][data-v=run]'); const b = $('[data-a=rsask]'); assert(b, '沒有可還原的公文'); const k = (db().audit || []).length; await click(b); await click('[data-a=rsok]'); assert($('#rserr').textContent && $('#dlg').open, '沒有提示'); const o = [...$('#rspt').options].at(-1).value; $('#rspt').value = o; $('#rswhy').value = '測試還原'; await click('[data-a=rsok]'); assert(db().audit.length === k + 1 && !$('#dlg').open, '沒有還原'); });
   await test('設計表單：改欄位名稱會存檔，可以復原', async () => { await load(ready('u13'), 'forms'); await click('#main [data-a=tpl]'); const hit = $('.blk .hit'); assert(hit, '沒有欄位'); await click(hit); const e = $('.panel [data-p=label]'), was = e.value, all = () => JSON.stringify(db().formTpls); await type('.panel [data-p=label]', '新'); assert($('.panel [data-p=label]').value !== was && all().includes($('.panel [data-p=label]').value), '沒有存檔'); await click('[data-a=undo]'); assert(!all().includes('新' + was) && !all().includes(was + '新'), '沒有復原'); });

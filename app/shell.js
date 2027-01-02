@@ -57,6 +57,7 @@ let prefFor = null;
 
 function render() {
   E.remind(db);
+  syncAct();
   const g = gate(), r = document.documentElement, who = g ? '' : ui.me;
   if (who !== prefFor) { prefFor = who; applyPrefs(!g); }
   if (g) r.dataset.gate = g; else delete r.dataset.gate;

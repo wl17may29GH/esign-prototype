@@ -500,10 +500,16 @@ addEventListener('hashchange', () => {
   render();
 });
 
+/* 其他分頁存檔，或切回這個分頁時，載入最新內容 */
+addEventListener('storage', e => { if (e.key === KEY) pullTab(); });
+addEventListener('focus', pullTab);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pullTab(); });
+
 addEventListener('resize', () => { if (fit()) render(); });
 
 ui.stage = Object.fromEntries(Object.entries(ui.stage || {}).filter(([k]) =>
-  k.split('|')[1]?.startsWith('fill-') || k.split('|')[1] === 'act:' + ui.cs));
+  k.split('|')[1]?.startsWith('fill-') || k.split('|')[1] === 'act:' + ui.cs
+    || Object.keys(ui.acts || {}).some(x => x.split('|').slice(0, 2).join('|act:') === k.split('|').slice(0, 2).join('|'))));
 
 Files.sweep(new Set([
   ...Object.values(ui.stage),

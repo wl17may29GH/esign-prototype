@@ -222,7 +222,7 @@ V.new = () => {
   const d = prep(def, ui.fill[f.id] ||= {}), lt = def.letter;
   if (lt && ui.big) return letterPage();
   return `${btn('unfill', '選其他公文', {}, 'link')}<h1>${esc(f.name)}</h1><p class="mute">` +
-    `${esc(me().name)}，${esc(unit(me().unit)?.name || '未指定單位')}。內容會自動存成草稿。</p>` +
+    `${esc(me().name)}，${esc(unit(me().unit)?.name || '未指定單位')}。</p>` +
     `${f.desc ? `<p>${esc(f.desc)}。</p>` : ''}` +
     `${
       lt
@@ -238,7 +238,11 @@ V.new = () => {
     `<p class="mute" id="autos" style="margin-top:1.125rem">${esc(autos(def, d))}</p>` +
     `<div id="nxbox" style="margin-top:1.25rem">${nextBox({ form: f.id, user: ui.me, data: d })}</div>` +
     `<div class="row" style="margin-top:1.25rem">${btn('submit', '送出', {}, 'go')}${btn('clear', '清空重填', {}, 'link')}` +
-    `</div></div><aside>` +
+    `</div>${savedLine()}<p class="mute" style="margin:0.625rem 0 0">${
+      stale === f.id
+        ? `<b>已模擬停留過久，這一頁的驗證碼已失效。</b>請按「送出」，系統會自動換新再送，內容不會消失。${btn('stale', '取消模擬', {}, 'link')}`
+        : `測試用：${btn('stale', '模擬停留過久（畫面逾期）', {}, 'link')}`
+    }</p></div><aside>` +
     `${
       lt
         ? `<div class="row"><h2>公函預覽</h2>${btn('big', '放大', {}, 'link push')}</div>${letterBox('fill', ' cap')}` +
