@@ -168,7 +168,7 @@ function block(f, data, k, shown, def, at) {
         ? '<small>系統先帶入建議，可以修改</small>'
         : ''
     }` +
-    `${def?.letter ? `<div class="tip" data-tip="${f.id}">${esc(E.tips(def, data)[f.id])}</div>` : ''}` +
+    `${def?.letter ? `<div class="tip" data-tip="${f.id}">${esc(tipsOf(def, data)[f.id])}</div>${at === 'submit' ? orgPick(f, k, def) : ''}` : ''}` +
     `${e ? `<div class="e">${esc(e.text)}</div>` : ''}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</div>`;
 }
 

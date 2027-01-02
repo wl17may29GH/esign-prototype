@@ -43,7 +43,7 @@ function enter(id, stay) {
     delete f[id];
     ui.me = id;
   }
-  Object.assign(ui, { prn: 0, fl: {}, act: {}, cs: null, apply: null, sy: 0, q: '', st: '', td: '', sel: '' });
+  Object.assign(ui, { prn: 0, fl: {}, act: {}, cs: null, rx: null, ro: null, apply: null, sy: 0, q: '', st: '', td: '', sel: '' });
   for (const k of ['ck', 'ckerr', 'lu', 'bye', 'nc', 'keep', 'next', 'cst']) delete ui[k];
   bad = [];
   err = '';
@@ -75,7 +75,7 @@ function render() {
   const f = document.activeElement?.id;
   const at = document.activeElement?.type === 'search' ? document.activeElement.selectionEnd : null;
   const p = page();
-  const n = mine().length;
+  const n = mine().length + X.inbox(db, ui.me).length;
   const un = db.cases.filter(unread).length;
   const badge = k =>
     k === 'todo' && n

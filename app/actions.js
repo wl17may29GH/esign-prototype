@@ -73,6 +73,14 @@ function setPick(d, fn) {
   } else if (d.t === 'scene') {
     const s = curScene(touch());
     s.preset[d.p] = fn(s.preset[d.p] || []);
+  } else if (d.t === 'org') {
+    if (d.k === 'act') seed(d.f);
+    const b = bag(d.k), old = String(b[d.f] || '').trim();
+    if (!X.split(old).includes(d.v)) b[d.f] = old ? `${old}${/[、,，;；]$/.test(old) ? '' : '、'}${d.v}` : d.v;
+    b._ = 1;
+    touched(b, d.f);
+  } else if (d.t === 'exto') {
+    exDo(X.hand(db, ui.me, ui.rx, d.v), `已交給${uname(d.v)}`);
   } else if (d.t) {
     const x = fn([].concat(ui.act[d.t] || []));
     ui.act[d.t] = d.one ? x[0] || '' : x;
@@ -126,6 +134,7 @@ function confirmOff(o) {
 }
 
 const A = {
+  ...XA,
   mlev: d => { ui.ml.ev = d.v; },
   theme: d => setTheme(d.t),
   login: () => {
@@ -235,8 +244,9 @@ const A = {
   submit: () => {
     const f = by(db.forms, ui.apply), def = E.published(f), d = prep(def, ui.fill[f.id] ||= {});
     if (fails(def, d, 'submit', 'fill-' + f.id)) return;
-    const { _, _p, _u, ...data } = d;
+    const { _, _p, _u, _in, ...data } = d;
     const r = E.submit(db, f.id, ui.me, { ...data, ...(_u ? { _urgent: true } : {}), _next: nextOf() });
+    if (_in) r.db = X.link(r.db, ui.me, _in, r.id);
     const late = stale === f.id ? '頁面已逾期，系統自動換新後完成送出。內容沒有遺失。' : '';
     stale = null;
     unstamp(draftKey());

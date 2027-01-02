@@ -553,7 +553,7 @@
       .filter(t => t.user !== task.user && t.user !== c.by && !seen.has(key(t)) && seen.add(key(t)));
   }
   /* 維護權限依單位分工，所屬的下級單位也算：sys 系統維護、form 公文表單維護、win 收件窗口維護 */
-  const ROLES = { sys: '系統維護單位', form: '公文表單維護單位', win: '收件窗口維護單位' };
+  const ROLES = { sys: '系統維護單位', form: '公文表單維護單位', win: '收件窗口維護單位', doc: '文書收發單位' };
   const hasRole = (db, userId, role) => { const u = by(db.users, userId), l = db.roles?.[role] || []; return !!u?.unit && lineage(db, u.unit).some(x => l.includes(x)); };
   const mustRole = (db, userId, role) => hasRole(db, userId, role) || fail(`只有${ROLES[role]}可以執行`);
   /* 後台紀錄：只增不減，畫面上沒有修改或刪除的功能 */

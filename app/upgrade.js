@@ -69,6 +69,7 @@ function upgrade(S) {
   step('demo13', d => demoRoles(d));
   step('demo14', d => demoGen(d, ['fhesp']));
   step('demo15', d => demoMore(d));
+  step('demo16', d => demoExchange(d));
   S.db.look = 3;
   return upBad;
 }

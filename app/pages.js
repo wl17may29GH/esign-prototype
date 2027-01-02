@@ -16,7 +16,10 @@ V.todo = () => {
   const l = td ? all.filter(K[td][1]) : all;
   const c = by(db.cases, ui.cs);
   if (c) return view(l, c);
+  const x = openIn(), inb = X.inbox(db, ui.me);
+  if (x) return inView(x);
   const hold = [...new Set(db.cases.flatMap(c => c.tasks.filter(t => t.status === 'open').map(t => uname(t.user))))];
+  if (!l.length && inb.length) return `<h1>輪到我 ${inb.length} 件</h1>${inboxBox(inb)}`;
   if (!l.length) {
     return `<h1>都處理完了</h1><div class="empty"><p>目前沒有輪到你的公文。</p><div class="row">` +
       `${btn('goto', '開新公文', { h: 'new' }, 'go')}${btn('goto', '查看我的公文', { h: 'track' })}</div>` +
@@ -28,7 +31,7 @@ V.todo = () => {
       `</div>`;
   }
   const mineDep = db.deps.find(d => d.manual && d.user === ui.me && E.depOn(d, E.iso(Date.now())));
-  return `<h1>輪到我 ${all.length} 件</h1>` +
+  return `<h1>輪到我 ${all.length + inb.length} 件</h1>${inboxBox(inb)}${inb.length ? `<h2>公文</h2>` : ''}` +
     `${
       cnt.length
         ? `<div class="seg td">` +
@@ -223,7 +226,7 @@ V.new = () => {
   if (lt && ui.big) return letterPage();
   return `${btn('unfill', '選其他公文', {}, 'link')}<h1>${esc(f.name)}</h1><p class="mute">` +
     `${esc(me().name)}，${esc(unit(me().unit)?.name || '未指定單位')}。</p>` +
-    `${f.desc ? `<p>${esc(f.desc)}。</p>` : ''}` +
+    `${f.desc ? `<p>${esc(f.desc)}。</p>` : ''}${srcLine(d)}` +
     `${
       lt
         ? `<div class="row" style="margin-bottom:1.125rem">${E.kindOf(def, d) ? btn('ltdemo', '載入範例') : ''}` +

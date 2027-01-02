@@ -67,7 +67,7 @@ function refresh(k, id) {
     b.hidden = !shown.has(f.id) || E.locked(f, data);
   });
   if (def.letter) {
-    const tp = E.tips(def, data);
+    const tp = tipsOf(def, data);
     document.querySelectorAll(`[data-form="${k}"] [data-tip]`).forEach(x => { x.textContent = tp[x.dataset.tip] || ''; });
     remount();
   }
@@ -461,7 +461,7 @@ document.addEventListener('change', e => {
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#"]');
   if (a && a.hash === '#' + page()) {
-    ui.cs = ui.apply = null;
+    ui.cs = ui.apply = ui.rx = ui.ro = null;
     ui[{ forms: 'form', flows: 'flow', publish: 'doc' }[page()] || 'cs'] = null;
     ui.act = {};
     err = '';
@@ -484,6 +484,7 @@ addEventListener('hashchange', () => {
   err = '';
   bad = [];
   ui.cs = ui.next || null;
+  ui.rx = ui.ro = null;
   delete ui.next;
   ui.prn = 0;
   ui.fl = {};

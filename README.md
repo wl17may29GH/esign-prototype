@@ -25,6 +25,7 @@ python -m http.server 8765 --bind 127.0.0.1
 | `forms.js` | 依秘書室網頁整理的 37 張獨立表單與流程 |
 | `mail.js` | 郵件通知範本：產生標題與內文，不寄信 |
 | `consent.js` | 個人資料提供同意書的版本與全文 |
+| `exchange.js` | 電子收文、分文、電子發文與地址簿節錄，只做模擬，不對外連線 |
 | `app/` | 畫面與操作，依職責分檔，見下方 |
 | `casepack.js` | 秘書室的 AI 預審用資料，格式見 `docs/pre-review.md` |
 | `files.js` | 附件存進瀏覽器、打包 ZIP、下載 |
@@ -49,6 +50,7 @@ python -m http.server 8765 --bind 127.0.0.1
 | `pages.js` | 輪到我、追蹤與查閱、開新公文、個人設定 |
 | `design.js` | 設計表單與設計流程 |
 | `admin.js` | 各管理頁面 |
+| `exchange.js` | 電子收文、電子發文，以及承辦收到的來文 |
 | `shell.js` | 登入、同意書、整頁重畫與換頁 |
 | `actions.js` | 按鈕的動作，名稱對應畫面上的 `data-a` |
 | `events.js` | 全域事件與啟動，必須最後載入 |

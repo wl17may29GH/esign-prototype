@@ -409,11 +409,12 @@ V.org = () => {
     Object.entries({
       sys: '單位與人員、公文還原、後台紀錄、業管單位',
       form: '設計表單與流程、發布公文、業管單位',
-      win: '各單位的收件窗口'
+      win: '各單位的收件窗口',
+      doc: '電子收文、分文與電子發文'
     })
       .map(([k, x]) =>
         `<div><div class="l">${E.ROLES[k]}<small style="display:block">${x}</small></div>` +
-          `${pick('role-' + k, units(), db.roles[k], { t: 'role', role: k }, '輸入單位名稱')}</div>`)
+          `${pick('role-' + k, units(), db.roles[k] || [], { t: 'role', role: k }, '輸入單位名稱')}</div>`)
       .join('') +
     `</div></section>` +
     `<input id="q" type="search" data-ui="q" value="${esc(ui.q)}" placeholder="找人員或單位" aria-label="搜尋" style="max-width:26.25rem;margin-bottom:1.5rem">\n` +

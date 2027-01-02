@@ -87,7 +87,7 @@
     r = E.submit(r.db, 'froom', 'u1', { b1: '新生說明會彩排', b2: '', b3: '60', b4: ['投影機'], b5: [['A101', '13:00', '17:00']], ...{ b2: '2027-01-08' } });
     r.db.now = t0 + 40 * H;
     r.db = root.demoOffUnit(r.db); r.db.now = t0 + 42 * H; r.db = root.demoCo(r.db); r.db.demo2 = r.db.demo3 = r.db.demo4 = true;
-    r.db = root.demoLevel(root.demoSplit(r.db)); r.db.demo5 = r.db.demo6 = true; r.db = root.demoLetter(r.db); r.db.demo7 = true; r.db = root.demoOwn(r.db); r.db.demo8 = true; r.db = root.demoGen(r.db); r.db.demo9 = true; r.db = root.demoSecret(r.db); r.db.demo10 = r.db.demo11 = true; r.db = root.demoBiz(r.db); r.db.demo12 = true; r.db = root.demoRoles(r.db); r.db.demo13 = r.db.demo14 = true; r.db = root.demoMore(r.db); r.db.demo15 = true;
+    r.db = root.demoLevel(root.demoSplit(r.db)); r.db.demo5 = r.db.demo6 = true; r.db = root.demoLetter(r.db); r.db.demo7 = true; r.db = root.demoOwn(r.db); r.db.demo8 = true; r.db = root.demoGen(r.db); r.db.demo9 = true; r.db = root.demoSecret(r.db); r.db.demo10 = r.db.demo11 = true; r.db = root.demoBiz(r.db); r.db.demo12 = true; r.db = root.demoRoles(r.db); r.db.demo13 = r.db.demo14 = true; r.db = root.demoMore(r.db); r.db.demo15 = true; if (root.demoExchange) { r.db = root.demoExchange(r.db); r.db.demo16 = true; }
     return r.db;
   };
   /* 請購單：種類、主旨格式、說明重點、應附文件、經費別與核決層級依秘書室「公文」網頁和請購單範例頁（2026-12-30 讀取）整理，文字經過改寫。

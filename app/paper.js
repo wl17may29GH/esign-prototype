@@ -54,7 +54,7 @@ function paper(c) {
         ? `<p class="mute" style="margin-top:-0.75rem">` +
             `${E.canPull(c, ui.me) ? '要撤案，請先按「撤回修改」。' : '要修改或撤案，請目前的簽核人先退回。'}</p>`
         : ''
-    }\n${advBox(c)}` +
+    }\n${advBox(c)}${exBox(c)}` +
     `${packBox(c)}<div class="doc"><div>` +
     `${
       c.status === 'returned' && t

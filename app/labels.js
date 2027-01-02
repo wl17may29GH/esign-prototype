@@ -44,6 +44,8 @@ const NAV = {
   new: '開新公文',
   track: '追蹤與查閱',
   self: '個人設定',
+  rxin: '電子收文',
+  rxout: '電子發文',
   forms: '設計表單',
   flows: '設計流程',
   publish: '發布公文',
@@ -56,6 +58,8 @@ const NAV = {
   audit: '後台紀錄'
 };
 const ADMIN = {
+  rxin: ['doc'],
+  rxout: ['doc'],
   forms: ['form'],
   flows: ['form'],
   publish: ['form'],
